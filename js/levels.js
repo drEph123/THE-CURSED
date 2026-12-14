@@ -2,11 +2,12 @@
  * THE CURSED — story, characters and level designs.
  * Edit names, dialogue and maps here; the engine is in game.js.
  *
+ * {name} is replaced with the name the player chose for the heroine.
  * Every level is played bottom → top (start near the bottom, exit at the top).
  *
  * Step fields:
  *   say:   [[who, text], ...]   dialogue shown when the step starts
- *   give:  'sword' | 'gun' | 'roots' | 'zuri' | 'jabari'   unlocked after the dialogue
+ *   give:  'sword' | 'gun' | 'roots' | 'poppy' | 'callum'   unlocked after the dialogue
  *   spawn: ['groupId', ...]     enemy groups that appear when the step starts
  *   goal:  text shown at the top of the screen
  *   reach: {x, y, r}  or {x, y, above: Y}   complete by walking there (or above line Y)
@@ -14,79 +15,82 @@
  *   drive: true       complete when the player gets into a vehicle
  *   open:  'gate'     removes walls with that id when the step is complete
  *   tip:   text shown as a hint when the step starts
+ *
+ * Enemy unit kinds: raider, gunner, wolf, brute, boss, car (a raider car with a driver and a shooter)
  */
 window.CURSED = {
   title: 'THE CURSED',
 
   characters: {
-    amara:  { name: 'Amara',  color: '#ff8a80' },
-    zuri:   { name: 'Zuri',   color: '#a5d6a7' },
-    jabari: { name: 'Jabari', color: '#90caf9' },
-    baba:   { name: 'Baba',   color: '#ffcc80' },
-    mama:   { name: 'Mama',   color: '#f8bbd0' },
+    hero:   { name: '{name}', color: '#ff8a80' },
+    poppy:  { name: 'Poppy',  color: '#a5d6a7' },
+    callum: { name: 'Callum', color: '#90caf9' },
+    dad:    { name: 'Dad',    color: '#ffcc80' },
+    mum:    { name: 'Mum',    color: '#f8bbd0' },
     warden: { name: 'The Warden', color: '#ef5350' },
-    bandit: { name: 'Bandit', color: '#bcaaa4' },
+    bandit: { name: 'Highwayman', color: '#bcaaa4' },
   },
 
   prologue: [
-    { title: 'Mvuli Village', text: 'In the green hills of Mvuli lived a girl named Amara, with her mother and her father.' },
-    { title: 'The Gift', text: 'Amara was born with a power no one could explain. Plants turned toward her. Roots moved when she called them.' },
-    { title: 'The Secret', text: 'Her parents taught her to hide the gift, and they taught her to fight. But secrets do not stay buried.' },
-    { title: 'The Raiders', text: 'One night, the Shadow Raiders came to Mvuli. They were looking for her.' },
+    { title: 'Thornbury', text: 'In the quiet village of Thornbury, between the hills and the old forest, lived a girl named {name}.' },
+    { title: 'The Gift', text: '{name} was born with a power nobody could explain. Flowers turned towards her. Roots moved when she called them.' },
+    { title: 'The Secret', text: 'Her mum and dad taught her to hide the gift, and they taught her to fight. But secrets do not stay buried.' },
+    { title: 'The Blackcoats', text: 'One night, the Blackcoats rode into Thornbury. They were looking for her.' },
   ],
 
   ending: [
-    { title: 'Ngome', text: 'The great gates of Ngome opened. Amara, Zuri and Jabari stepped into the city of the witch.' },
-    { title: 'The Witch', text: 'Somewhere in its towers, the witch Nyokabi was waiting. And she already knew Amara\'s name.' },
-    { title: 'End of Chapter 1', text: 'Thank you for playing. Chapter 2 is coming soon.' },
+    { title: 'Ravensgate', text: 'The great gates of Ravensgate swung open. {name}, Poppy and Callum stepped into the city of the witch.' },
+    { title: 'Morwenna', text: 'Somewhere in its towers, the witch Morwenna was waiting. And she already knew {name}\'s name.' },
+    { title: 'End of Series 1', text: 'Thank you for playing. Series 2 is coming soon.' },
   ],
 
   levels: [
     // ------------------------------------------------------------------ 1
     {
-      name: 'Night of Ashes', w: 1400, h: 2200, night: true, ground: 'village',
-      intro: [{ title: 'Level 1: Night of Ashes', text: 'Amara was coming home from the river when she saw the flames over Mvuli.' }],
+      name: 'Night of Ashes', w: 1400, h: 2200, night: true, ground: 'village', wind: 0.35,
+      intro: [{ title: 'Episode 1: Night of Ashes', text: '{name} was walking home from the river when she saw flames rising over Thornbury.' }],
       start: { x: 700, y: 2100 },
       loadout: { weapons: ['knife'], ammo: 0, roots: false, allies: [] },
       roads: [{ x: 640, y: 0, w: 120, h: 2200, type: 'dirt' }],
-      walls: [{ x: 0, y: 140, w: 630, h: 22, type: 'fence' }, { x: 770, y: 140, w: 630, h: 22, type: 'fence' }],
-      huts: [
-        { x: 60, y: 420, w: 540, h: 1600, n: 14 },
-        { x: 800, y: 300, w: 540, h: 1720, n: 15 },
+      walls: [{ x: 0, y: 150, w: 630, h: 18, type: 'fence' }, { x: 770, y: 150, w: 630, h: 18, type: 'fence' }],
+      cottages: [
+        { x: 60, y: 480, w: 540, h: 1560, n: 10 },
+        { x: 800, y: 320, w: 540, h: 1720, n: 12 },
       ],
-      home: { x: 520, y: 330, r: 58 },
+      home: { x: 450, y: 300, w: 140, h: 90 },
       burning: 0.55,
-      trees: [{ x: 0, y: 160, w: 70, h: 2040, n: 30 }, { x: 1330, y: 160, w: 70, h: 2040, n: 30 }, { x: 0, y: 0, w: 1400, h: 130, n: 40 }],
+      trees: [{ x: 0, y: 170, w: 60, h: 2030, n: 24 }, { x: 1340, y: 170, w: 60, h: 2030, n: 24 }, { x: 0, y: 0, w: 1400, h: 140, n: 30 }],
       pickups: 8,
       groups: [
         { id: 'g1', x: 700, y: 1700, r: 80, units: [['raider', 3]] },
         { id: 'g2', x: 430, y: 1250, r: 80, units: [['raider', 2], ['gunner', 1]] },
         { id: 'g3', x: 960, y: 880, r: 80, units: [['raider', 3]] },
         { id: 'amb', x: 720, y: 640, r: 110, wave: true, units: [['raider', 4], ['gunner', 1]] },
-        { id: 'amb2', x: 260, y: 520, r: 60, wave: true, units: [['raider', 2]] },
+        { id: 'amb2', x: 300, y: 560, r: 60, wave: true, units: [['raider', 2]] },
+        { id: 'chase', x: 700, y: 1050, r: 120, wave: true, units: [['raider', 4], ['gunner', 1]] },
       ],
       steps: [
-        { say: [['amara', 'The village... it\'s burning! Mama! Baba!']], goal: 'Get home to your parents', reach: { x: 610, y: 400, r: 70 }, tip: 'Drag on the left side to move. Tap THROW to throw knives.' },
+        { say: [['hero', 'Thornbury... it\'s on fire! Mum! Dad!']], goal: 'Get home to your parents', reach: { x: 520, y: 430, r: 60 }, tip: 'Drag anywhere to move. Tap anywhere to throw a knife.' },
         {
           say: [
-            ['baba', 'Amara... they came for you. For your gift.'],
-            ['mama', 'Take this sword. Carry it to the witch Nyokabi in the city of Ngome. Only she can break its curse.'],
-            ['baba', 'When you hold it, you will be stronger than any of them. Now go!'],
-            ['amara', 'I won\'t leave you!'],
-            ['mama', 'You must. Run, my child. RUN!'],
+            ['dad', '{name}... they came for you. For your gift.'],
+            ['mum', 'Take this sword. Carry it to the witch Morwenna in the city of Ravensgate. Only she can lift its curse.'],
+            ['dad', 'When you hold it, you\'ll be stronger than any of them. But it takes your strength too. Use it wisely.'],
+            ['hero', 'I\'m not leaving you!'],
+            ['mum', 'You must, love. Run. RUN!'],
           ],
-          give: 'sword', spawn: ['amb', 'amb2'], goal: 'Defeat the raiders', clear: true,
-          tip: 'Cursed Sword: each swing sends out a blade of light that cuts through everything in front of you.',
+          give: 'sword', spawn: ['amb', 'amb2'], goal: 'Defeat the Blackcoats', clear: true,
+          tip: 'Cursed Sword: each slash sends a blade of light through everything. It tires you out, so watch the yellow energy bar.',
         },
-        { goal: 'Escape through the north gate', reach: { x: 700, y: 70, above: 120 } },
+        { say: [['hero', 'More of them, coming up the lane! Run for the gate!']], spawn: ['chase'], goal: 'Escape through the north gate', reach: { x: 700, y: 80, above: 130 }, tip: 'You are being chased. Don\'t stop!' },
       ],
-      outro: [{ title: 'Gone', text: 'Amara looked back only once. The fire had taken her home and her parents. All she had left was the sword.' }],
+      outro: [{ title: 'Gone', text: '{name} looked back only once. The fire had taken her home and her parents. All she had left was the sword.' }],
     },
 
     // ------------------------------------------------------------------ 2
     {
-      name: 'The Whispering Forest', w: 1800, h: 3000, ground: 'forest',
-      intro: [{ title: 'Level 2: The Whispering Forest', text: 'Amara ran all night. At dawn, deep in the forest, someone was waiting for her.' }],
+      name: 'Wychwood Forest', w: 1800, h: 3000, ground: 'forest', wind: 0.7,
+      intro: [{ title: 'Episode 2: Wychwood Forest', text: '{name} ran through the night. At dawn, deep in Wychwood, someone was waiting for her.' }],
       start: { x: 890, y: 2900 },
       loadout: { weapons: ['knife', 'sword'], ammo: 0, roots: false, allies: [] },
       roads: [
@@ -95,7 +99,7 @@ window.CURSED = {
         { x: 300, y: 0, w: 120, h: 1660, type: 'dirt' },
       ],
       clearings: [{ x: 360, y: 950, r: 210 }, { x: 1350, y: 900, r: 200 }, { x: 1300, y: 2300, r: 160 }],
-      trees: [{ x: 0, y: 0, w: 1800, h: 3000, n: 1000 }],
+      trees: [{ x: 0, y: 0, w: 1800, h: 3000, n: 780 }],
       rocks: [{ x: 0, y: 0, w: 1800, h: 3000, n: 40 }],
       pickups: 14,
       groups: [
@@ -104,36 +108,37 @@ window.CURSED = {
         { id: 'w3', x: 1350, y: 900, r: 90, units: [['wolf', 3], ['raider', 1]] },
         { id: 'sc', x: 360, y: 900, r: 130, wave: true, units: [['raider', 4], ['gunner', 2]] },
         { id: 'g4', x: 360, y: 420, r: 80, units: [['raider', 2], ['gunner', 1]] },
+        { id: 'pack', x: 360, y: 1280, r: 90, wave: true, units: [['wolf', 6]] },
       ],
       steps: [
         {
           say: [
-            ['zuri', 'Amara! I saw the fire from the hill. I\'m so sorry...'],
-            ['amara', 'Zuri. They\'re gone. I have to get this sword to Ngome.'],
-            ['zuri', 'Then I\'m coming with you. Don\'t argue. My arrows never miss.'],
+            ['poppy', '{name}! I saw the smoke from the hill. I\'m so sorry...'],
+            ['hero', 'Poppy. They\'re gone. I have to get this sword to Ravensgate.'],
+            ['poppy', 'Then I\'m coming with you. Don\'t argue. My arrows never miss.'],
           ],
-          give: 'zuri', goal: 'Follow the forest path north', reach: { x: 360, y: 1300, r: 110 },
-          tip: 'Zuri fights beside you with her bow.',
+          give: 'poppy', goal: 'Follow the forest path north', reach: { x: 360, y: 1300, r: 110 },
+          tip: 'Poppy fights beside you with her bow. Watch out for the wind. Gusts push everything about!',
         },
         {
           say: [
-            ['zuri', 'Raider scouts, up ahead. Lots of them.'],
-            ['amara', 'Wait... the trees. I can feel them. They\'re listening to me.'],
+            ['poppy', 'Blackcoat scouts, up ahead. Loads of them.'],
+            ['hero', 'Wait... the trees. I can feel them. They\'re listening to me.'],
           ],
-          give: 'roots', spawn: ['sc'], goal: 'Defeat the raider scouts', clear: true,
+          give: 'roots', spawn: ['sc'], goal: 'Defeat the Blackcoat scouts', clear: true,
           tip: 'New power: ROOTS. Vines grab every enemy near you and hold them still.',
         },
-        { goal: 'Reach the edge of the forest', reach: { x: 360, y: 80, above: 140 } },
+        { say: [['poppy', 'Listen... wolves. A whole pack. RUN!']], spawn: ['pack'], goal: 'Outrun the wolves to the edge of the forest', reach: { x: 360, y: 80, above: 140 } },
       ],
-      outro: [{ title: 'The Gift Awakens', text: 'For the first time, Amara did not hide her power. The forest answered her.' }],
+      outro: [{ title: 'The Gift Awakens', text: 'For the first time, {name} did not hide her power. The forest answered her.' }],
     },
 
     // ------------------------------------------------------------------ 3
     {
-      name: 'The River Crossing', w: 1800, h: 3000, ground: 'grass',
-      intro: [{ title: 'Level 3: The River Crossing', text: 'Past the forest flow two wide rivers. Bandits guard every bridge.' }],
+      name: 'The Twin Rivers', w: 1800, h: 3000, ground: 'grass', wind: 0.5,
+      intro: [{ title: 'Episode 3: The Twin Rivers', text: 'Past Wychwood flow two wide rivers. Highwaymen guard every bridge.' }],
       start: { x: 900, y: 2880 },
-      loadout: { weapons: ['knife', 'sword'], ammo: 0, roots: true, allies: ['zuri'] },
+      loadout: { weapons: ['knife', 'sword'], ammo: 0, roots: true, allies: ['poppy'] },
       rivers: [
         { y: 2000, h: 170, bridges: [380, 1300] },
         { y: 1000, h: 190, bridges: [850] },
@@ -144,7 +149,7 @@ window.CURSED = {
         { x: 380, y: 1840, w: 590, h: 100, type: 'dirt' }, { x: 380, y: 1840, w: 120, h: 160, type: 'dirt' },
         { x: 850, y: 1840, w: 570, h: 100, type: 'dirt' }, { x: 1300, y: 1840, w: 120, h: 160, type: 'dirt' },
       ],
-      trees: [{ x: 0, y: 0, w: 1800, h: 3000, n: 320, town: true }],
+      trees: [{ x: 0, y: 0, w: 1800, h: 3000, n: 260, town: true }],
       rocks: [{ x: 0, y: 1930, w: 1800, h: 300, n: 30 }, { x: 0, y: 930, w: 1800, h: 330, n: 30 }],
       pickups: 16,
       groups: [
@@ -152,100 +157,102 @@ window.CURSED = {
         { id: 'b2', x: 1360, y: 2300, r: 80, units: [['raider', 2], ['gunner', 1]] },
         { id: 'm1', x: 900, y: 1500, r: 100, units: [['wolf', 3]] },
         { id: 'b3', x: 910, y: 1300, r: 80, units: [['raider', 2], ['gunner', 2]] },
-        { id: 'cap', x: 910, y: 600, r: 90, wave: true, units: [['brute', 1], ['raider', 3], ['gunner', 1]] },
+        { id: 'riders', x: 910, y: 1280, r: 40, wave: true, units: [['car', 2]] },
+        { id: 'cap', x: 910, y: 600, r: 90, wave: true, units: [['brute', 1], ['raider', 3], ['gunner', 1], ['car', 1]] },
       ],
       steps: [
-        { say: [['zuri', 'Two bridges, and both are guarded.'], ['amara', 'Then we fight our way across one.']], goal: 'Cross the first river', reach: { x: 900, y: 1880, above: 1960 } },
+        { say: [['poppy', 'Two bridges, and both are guarded.'], ['hero', 'Then we fight our way across one.']], goal: 'Cross the first river', reach: { x: 900, y: 1880, above: 1960 } },
         {
-          say: [['zuri', 'Look, a gun. One of the bandits dropped it. Still loaded.'], ['amara', 'Give it here. The sword is for the ones who get close.']],
+          say: [['poppy', 'Look, a pistol! One of the highwaymen dropped it. Still loaded.'], ['hero', 'Hand it here. The sword is for the ones who get close.']],
           give: 'gun', goal: 'Cross the second river', reach: { x: 910, y: 900, above: 960 },
-          tip: 'Gun unlocked. Tap SWITCH to change weapons.',
+          tip: 'Pistol unlocked. Pick weapons from the bar at the bottom. With the pistol, she shoots on her own when she faces an enemy.',
         },
-        { say: [['bandit', 'You! Hand over that sword, or the river takes you!']], spawn: ['cap'], goal: 'Defeat the bridge captain', clear: true },
-        { goal: 'Head north to the road', reach: { x: 910, y: 80, above: 140 } },
+        { say: [['bandit', 'Oi! Hand over that sword, or the river takes you!']], spawn: ['cap'], goal: 'Defeat the bridge captain', clear: true },
+        { say: [['poppy', 'Engines! Blackcoat cars coming over the bridge!'], ['hero', 'Then we don\'t stop running.']], spawn: ['riders'], goal: 'Escape north to the road', reach: { x: 910, y: 80, above: 140 } },
       ],
-      outro: [{ title: 'Across', text: 'The bridges were theirs. Ahead lay the long road to Ngome.' }],
+      outro: [{ title: 'Across', text: 'The bridges were theirs. Ahead lay the long road to Ravensgate.' }],
     },
 
     // ------------------------------------------------------------------ 4
     {
-      name: 'The Bandit Road', w: 2000, h: 4000, ground: 'savanna',
-      intro: [{ title: 'Level 4: The Bandit Road', text: 'The road to Ngome is long, and the Shadow Raiders are hunting for the sword.' }],
+      name: 'The Highwaymen\'s Road', w: 2000, h: 4000, ground: 'moor', wind: 0.9,
+      intro: [{ title: 'Episode 4: The Highwaymen\'s Road', text: 'The road across the moors is long and windy, and the Blackcoats are hunting for the sword. In cars.' }],
       start: { x: 880, y: 3880 },
-      loadout: { weapons: ['knife', 'sword', 'gun'], ammo: 60, roots: true, allies: ['zuri'] },
+      loadout: { weapons: ['knife', 'sword', 'gun'], ammo: 60, roots: true, allies: ['poppy'] },
       roads: [
         { x: 940, y: 0, w: 120, h: 4000, type: 'asphalt' },
         { x: 0, y: 2200, w: 2000, h: 110, type: 'asphalt' },
       ],
       blocks: [{ x: 1150, y: 1950, w: 750, h: 600 }, { x: 120, y: 2380, w: 700, h: 500 }],
-      walls: [{ x: 880, y: 1840, w: 70, h: 24, type: 'barricade' }, { x: 1050, y: 1840, w: 70, h: 24, type: 'barricade' }],
-      trees: [{ x: 0, y: 0, w: 2000, h: 4000, n: 170, town: true }],
+      walls: [{ x: 880, y: 1840, w: 70, h: 20, type: 'barricade' }, { x: 1050, y: 1840, w: 70, h: 20, type: 'barricade' }],
+      trees: [{ x: 0, y: 0, w: 2000, h: 4000, n: 150, town: true }],
       rocks: [{ x: 0, y: 0, w: 2000, h: 4000, n: 60 }],
-      vehicles: [['jeep', 1000, 3780, -Math.PI / 2, '#5d6b3a'], ['car', 1600, 2255, Math.PI, '#d63a3a'], ['car', 300, 2255, 0, '#2f6fd6']],
+      vehicles: [['jeep', 1000, 3780, -Math.PI / 2, '#3f6b3a'], ['car', 1600, 2255, Math.PI, '#d63a3a'], ['car', 300, 2255, 0, '#2f6fd6']],
       pickups: 18,
       groups: [
         { id: 'r1', x: 1000, y: 3200, r: 90, units: [['raider', 4]] },
         { id: 'r2', x: 1120, y: 2700, r: 90, units: [['gunner', 3]] },
         { id: 'r3', x: 600, y: 2250, r: 90, units: [['raider', 3], ['gunner', 1]] },
-        { id: 'blk', x: 1000, y: 1700, r: 140, wave: true, units: [['raider', 5], ['gunner', 2], ['brute', 1]] },
-        { id: 'r4', x: 1000, y: 900, r: 100, units: [['raider', 3], ['gunner', 2]] },
+        { id: 'ch', x: 1000, y: 3960, r: 30, wave: true, units: [['car', 2]] },
+        { id: 'blk', x: 1000, y: 1700, r: 140, wave: true, units: [['raider', 5], ['gunner', 2], ['brute', 1], ['car', 1]] },
+        { id: 'r4', x: 1000, y: 900, r: 100, units: [['raider', 3], ['gunner', 2], ['car', 1]] },
       ],
       steps: [
-        { say: [['zuri', 'Look! An old jeep. It\'s faster than walking.'], ['amara', 'Get in. I\'ll drive.']], goal: 'Get into the jeep', drive: true, tip: 'Walk to the jeep and tap ENTER.' },
-        { goal: 'Drive north along the road', reach: { x: 1000, y: 2050, above: 2100 }, tip: 'Run raiders over! You can still shoot while driving.' },
+        { say: [['poppy', 'Look! An old Land Rover. Faster than walking.'], ['hero', 'Get in. I\'ll drive.']], goal: 'Get into the Land Rover', drive: true, tip: 'Walk to it and tap the CAR button.' },
+        { say: [['poppy', 'Behind us! Blackcoat cars!'], ['hero', 'Hold on tight!']], spawn: ['ch'], goal: 'Drive north and lose them', reach: { x: 1000, y: 2050, above: 2100 }, tip: 'They will ram you. Ram them back, or shoot. You can fire while driving.' },
         {
           say: [
-            ['jabari', 'Get down!'],
-            ['amara', 'Who are you?'],
-            ['jabari', 'Jabari. A hunter. These raiders burned my village too, three moons ago.'],
-            ['jabari', 'You fight well... for someone carrying a cursed blade.'],
-            ['zuri', '(whispering) Amara, he can\'t stop looking at you.'],
-            ['amara', '...Just help us break through.'],
+            ['callum', 'Get down!'],
+            ['hero', 'Who are you?'],
+            ['callum', 'Callum. A hunter. These Blackcoats burned my village too, three months ago.'],
+            ['callum', 'You fight well... for someone carrying a cursed blade.'],
+            ['poppy', '(whispering) {name}, he can\'t stop looking at you.'],
+            ['hero', '...Just help us break through.'],
           ],
-          give: 'jabari', spawn: ['blk'], goal: 'Break the raider blockade', clear: true,
-          tip: 'Jabari joins you. His spears hit hard.',
+          give: 'callum', spawn: ['blk'], goal: 'Break the Blackcoat blockade', clear: true,
+          tip: 'Callum joins you. His spears hit hard.',
         },
-        { goal: 'Reach the hills before Ngome', reach: { x: 1000, y: 80, above: 140 } },
+        { goal: 'Reach the hills before Ravensgate', reach: { x: 1000, y: 80, above: 140 } },
       ],
       outro: [
-        { title: 'By the Fire', text: 'That night, by the fire, Jabari told Amara about his family. She told him about her gift.' },
-        { title: 'A Smile', text: 'For the first time since Mvuli burned, Amara smiled. Zuri pretended to be asleep.' },
+        { title: 'By the Fire', text: 'That night, by the fire, Callum told {name} about his family. She told him about her gift.' },
+        { title: 'A Smile', text: 'For the first time since Thornbury burned, {name} smiled. Poppy pretended to be asleep.' },
       ],
     },
 
     // ------------------------------------------------------------------ 5
     {
-      name: 'Gates of Ngome', w: 1800, h: 2600, ground: 'stone', dusk: true,
-      intro: [{ title: 'Level 5: Gates of Ngome', text: 'The walls of Ngome rose above the hills. The man who led the attack on Mvuli was guarding the gate.' }],
+      name: 'The Gates of Ravensgate', w: 1800, h: 2600, ground: 'stone', dusk: true, wind: 0.5,
+      intro: [{ title: 'Episode 5: The Gates of Ravensgate', text: 'The walls of Ravensgate rose above the hills. The man who led the attack on Thornbury was guarding the gate.' }],
       start: { x: 900, y: 2500 },
-      loadout: { weapons: ['knife', 'sword', 'gun'], ammo: 80, roots: true, allies: ['zuri', 'jabari'] },
+      loadout: { weapons: ['knife', 'sword', 'gun'], ammo: 80, roots: true, allies: ['poppy', 'callum'] },
       roads: [{ x: 840, y: 0, w: 120, h: 2600, type: 'stone' }, { x: 300, y: 1700, w: 1200, h: 100, type: 'stone' }],
       walls: [
-        { x: 0, y: 290, w: 840, h: 60, type: 'citywall' }, { x: 960, y: 290, w: 840, h: 60, type: 'citywall' },
-        { x: 840, y: 300, w: 120, h: 40, type: 'gate', id: 'gate' },
+        { x: 0, y: 290, w: 840, h: 50, type: 'citywall' }, { x: 960, y: 290, w: 840, h: 50, type: 'citywall' },
+        { x: 840, y: 300, w: 120, h: 34, type: 'gate', id: 'gate' },
       ],
-      blocks: [{ x: 60, y: 900, w: 700, h: 760 }, { x: 1040, y: 900, w: 700, h: 760 }, { x: 60, y: 1850, w: 700, h: 600 }, { x: 1040, y: 1850, w: 700, h: 600 }, { x: 60, y: 20, w: 1680, h: 240 }],
+      blocks: [{ x: 60, y: 900, w: 700, h: 760 }, { x: 1040, y: 900, w: 700, h: 760 }, { x: 60, y: 1850, w: 700, h: 600 }, { x: 1040, y: 1850, w: 700, h: 600 }, { x: 60, y: 20, w: 1680, h: 220 }],
       clearings: [{ x: 900, y: 620, r: 260 }],
-      trees: [{ x: 0, y: 360, w: 1800, h: 2240, n: 60, town: true }],
+      trees: [{ x: 0, y: 360, w: 1800, h: 2240, n: 50, town: true }],
       pickups: 16,
       groups: [
-        { id: 'c1', x: 900, y: 2000, r: 100, units: [['raider', 3], ['gunner', 1]] },
+        { id: 'c1', x: 900, y: 2050, r: 100, units: [['raider', 3], ['gunner', 1], ['car', 1]] },
         { id: 'c2', x: 600, y: 1750, r: 90, units: [['gunner', 3]] },
         { id: 'c3', x: 1200, y: 1750, r: 90, units: [['brute', 1], ['raider', 2]] },
         { id: 'c4', x: 900, y: 1150, r: 100, units: [['raider', 3], ['gunner', 2]] },
         { id: 'boss', x: 900, y: 560, r: 10, wave: true, units: [['boss', 1]] },
       ],
       steps: [
-        { say: [['jabari', 'There. The Warden. He\'s the one who led the attack on Mvuli.'], ['amara', 'Then he\'s mine.']], goal: 'Fight your way to the gate', reach: { x: 900, y: 950, above: 1000 } },
+        { say: [['callum', 'There. The Warden. He\'s the one who led the attack on Thornbury.'], ['hero', 'Then he\'s mine.']], goal: 'Fight your way to the gate', reach: { x: 900, y: 950, above: 1000 } },
         {
           say: [
             ['warden', 'So you\'re the girl with the cursed sword. Hand it over and I\'ll make this quick.'],
-            ['amara', 'You took my family. You will NOT take this sword.'],
+            ['hero', 'You took my family. You will NOT take this sword.'],
           ],
           spawn: ['boss'], goal: 'Defeat the Warden', clear: true, open: 'gate',
-          tip: 'Use ROOTS to hold him still, then strike with the sword.',
+          tip: 'Use ROOTS to hold him still, then strike with the sword. Don\'t wear yourself out!',
         },
-        { say: [['zuri', 'The gate is open!'], ['jabari', 'Ngome. We made it.']], goal: 'Enter the city of Ngome', reach: { x: 900, y: 200, above: 280 } },
+        { say: [['poppy', 'The gate\'s open!'], ['callum', 'Ravensgate. We made it.']], goal: 'Enter the city of Ravensgate', reach: { x: 900, y: 200, above: 270 } },
       ],
       outro: [],
     },
