@@ -1,0 +1,71 @@
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #0b0f14;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 40%, #1a2430 0%, #0b0f14 70%);
+}
+
+/* Portrait game frame: full screen on phones, phone-shaped on desktop */
+#frame {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  width: min(100vw, 62vh);
+  width: min(100vw, 62dvh);
+  overflow: hidden;
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.6);
+}
+
+#game {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+/* "Rotate your phone" overlay for phones held sideways */
+#rotate {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: #0b0f14;
+  color: #fff;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 18px;
+}
+#rotate .phone {
+  width: 46px;
+  height: 80px;
+  margin: 0 auto 18px;
+  border: 4px solid #fff;
+  border-radius: 10px;
+  animation: turn 1.6s ease-in-out infinite;
+}
+@keyframes turn {
+  0%, 30% { transform: rotate(-90deg); }
+  60%, 100% { transform: rotate(0deg); }
+}
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  #rotate { display: flex; }
+}
