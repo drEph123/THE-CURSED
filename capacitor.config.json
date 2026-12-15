@@ -1,0 +1,7 @@
+{
+  "appId": "uk.co.thecursed.game",
+  "appName": "The Cursed",
+  "webDir": "www",
+  "android": { "backgroundColor": "#1a0e1a" },
+  "ios": { "backgroundColor": "#1a0e1a", "contentInset": "never" }
+}

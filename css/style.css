@@ -67,7 +67,7 @@ html, body {
   box-shadow: 0 8px 0 #2a1a14;
 }
 .card h2 { margin: 0 0 4px; text-align: center; font: 900 24px/1.1 Georgia, serif; }
-#pPreview { display: block; margin: 0 auto 4px; width: 120px; height: 128px; }
+#pPreview { display: block; margin: 0 auto 6px; width: 120px; height: 120px; }
 .field { display: block; font-weight: 800; font-size: 14px; margin-bottom: 10px; }
 .field input {
   display: block; width: 100%; margin-top: 4px; padding: 10px 12px;
@@ -140,3 +140,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid #1e88e5; outline-
 @keyframes turn { 0%, 30% { transform: rotate(-90deg); } 60%, 100% { transform: rotate(0deg); } }
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) { #rotate { display: flex; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+.extra { display: flex; gap: 8px; justify-content: center; margin-top: 4px; flex-wrap: wrap; }
+.lite { padding: 9px 14px; min-height: 42px; font: 800 14px system-ui, sans-serif; color: #2a1a14; background: #fff; border: 3px solid #2a1a14; border-radius: 12px; cursor: pointer; }
+.lite.danger { color: #c62828; }
+.small { margin: 6px 0 0; font-size: 12px; color: #6b5a50; text-align: center; }
+.row > span { flex: 1; }
+[data-sec][hidden] { display: none; }
+@media (min-width: 700px) { .card { max-width: 440px; } }

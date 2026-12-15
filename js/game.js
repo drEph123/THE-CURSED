@@ -141,16 +141,17 @@
 
   // ======================= PROFILE & SAVE =======================
   let profile = null;            // { name, skin, hair, outfit }
-  let settings = { difficulty: 'normal', autoFire: true };
+  let settings = { difficulty: 'normal', autoFire: true, vibrate: true, quality: 'high', unlockAll: false };
+  let progress = { ch1Done: false, ch2Done: false };
   let unlocked = 1, coins = 0, owned = ['village'], charId = 'village';
   (function loadLocal() {
     try {
       const s = JSON.parse(store('cursed_save') || 'null');
-      if (s) { profile = s.profile || null; settings = Object.assign(settings, s.settings || {}); unlocked = clamp(+s.unlocked || 1, 1, LEVELS.length); coins = Math.max(0, +s.coins || 0); owned = Array.isArray(s.owned) && s.owned.length ? s.owned : ['village']; charId = owned.includes(s.charId) ? s.charId : 'village'; }
+      if (s) { profile = s.profile || null; settings = Object.assign(settings, s.settings || {}); progress = Object.assign(progress, s.progress || {}); unlocked = clamp(+s.unlocked || 1, 1, LEVELS.length); coins = Math.max(0, +s.coins || 0); owned = Array.isArray(s.owned) && s.owned.length ? s.owned : ['village']; charId = owned.includes(s.charId) ? s.charId : 'village'; }
     } catch (e) { /* fresh start */ }
   })();
   const DIFF = () => DIFFICULTY[settings.difficulty] || DIFFICULTY.normal;
-  const heroName = () => (profile && profile.name) || 'Heroine';
+  const heroName = () => 'Nimue';
   const sub = s => String(s).replace(/\{name\}/g, heroName());
   function lookFor(c, prof) {
     const p = prof || profile || {};
@@ -159,7 +160,7 @@
   }
   function heroChar() { return CHARACTERS.find(c => c.id === charId) || CHARACTERS[0]; }
   function heroLook() { return lookFor(heroChar()); }
-  function saveData() { return { profile, settings, unlocked, coins, owned, charId, updated: Date.now() }; }
+  function saveData() { return { profile, settings, progress, unlocked, coins, owned, charId, updated: Date.now() }; }
   function saveProgress() {
     store('cursed_save', JSON.stringify(saveData()));
     if (Cloud.signedIn) Cloud.save(saveData());
@@ -169,6 +170,7 @@
     if (data) {
       if (+data.unlocked > unlocked) unlocked = clamp(+data.unlocked, 1, LEVELS.length);
       if (+data.coins > coins) coins = +data.coins;
+      if (data.progress) { progress.ch1Done = progress.ch1Done || !!data.progress.ch1Done; progress.ch2Done = progress.ch2Done || !!data.progress.ch2Done; }
       if (Array.isArray(data.owned)) for (const id of data.owned) if (!owned.includes(id)) owned.push(id);
       if (data.profile && data.profile.name && !profile) profile = data.profile;
       if (data.settings && !store('cursed_save')) settings = Object.assign(settings, data.settings);
@@ -341,7 +343,7 @@
         const r = a.town ? 18 + R() * 10 : 20 + R() * 14;
         const x = a.x + R() * a.w, y = a.y + R() * a.h;
         if (x < 10 || y < 40 || x > LW - 10 || y > LH - 10) continue;
-        if (onRoad(x, y, r * 0.5 + 6) || kept(x, y, r * 0.5) || !fits(x, y, r * 0.9, 0.85)) continue;
+        if (onRoad(x, y, r * 0.5 + 6) || kept(x, y, r * 0.5) || !fits(x, y, r * 0.9, a.spacing || 0.85)) continue;
         makeTree(R, x, y, r, a.town); n++;
       }
     }
@@ -489,8 +491,8 @@
     if (story.i >= story.pages.length) { const d = story.done; story = null; d(); }
   }
   function needProfile(then) {
-    if (profile && profile.name) { then(); return; }
-    openPanel(true, then);
+    if (profile) { then(); return; }
+    openPanel('look', then, true);
   }
   function playFrom(i) {
     needProfile(() => {
@@ -592,8 +594,31 @@
   function afterComplete() {
     const lv = LEVELS[levelIndex], last = levelIndex >= LEVELS.length - 1;
     showStory(lv.outro || [], () => {
-      if (last) showStory(DATA.ending, () => { state = 'menu'; });
+      if (last) { progress.ch1Done = true; saveProgress(); showStory(DATA.ending, () => playChapter2()); }
       else playFrom(levelIndex + 1);
+    });
+  }
+  // ---------- Chapter 2: the 3D chase lives in runner.js ----------
+  const ch2Open = () => progress.ch1Done || settings.unlockAll;
+  function playChapter2() {
+    needProfile(() => showStory(DATA.chapter2.intro, launchRunner));
+  }
+  function launchRunner() {
+    state = 'runner'; touches.clear(); joy.active = false;
+    const hearts = settings.difficulty === 'easy' ? 4 : settings.difficulty === 'hard' ? 2 : 3;
+    import('./runner.js?v=5').then(mod => mod.start({
+      frame: canvas.parentElement, heroName: heroName(), outfit: heroLook().top, quality: settings.quality, muted, vibrate: settings.vibrate,
+      models: (window.CURSED_CONFIG && window.CURSED_CONFIG.models) || undefined,
+      autoFire: settings.autoFire, difficulty: { dmg: DIFF().dmg, stam: DIFF().stam * (heroChar().stam || 1), hearts },
+      onDone: r => {
+        coins += Math.round((r.coins || 0) * (heroChar().coin || 1)) + Math.round(150 * (COIN_BONUS[settings.difficulty] || 1));
+        progress.ch2Done = true; saveProgress();
+        showStory(DATA.chapter2.outro, () => { state = 'menu'; });
+      },
+      onExit: r => { if (r && r.coins) { coins += r.coins; saveProgress(); } state = 'menu'; },
+    })).catch(err => {
+      console.error(err); state = 'menu';
+      showStory([{ title: 'Chapter 2 could not start', text: 'This device or browser could not load the 3D chapter. Try updating your browser, or switch Graphics to Fast in Settings.' }], () => { state = 'menu'; });
     });
   }
 
@@ -657,7 +682,7 @@
     wind.gust = Math.max(0, wind.gust - dt * 0.35);
     const str = wind.base + wind.gust * 1.2;
     // blowing leaves
-    if (L.trees && Math.random() < str * dt * 14) {
+    if (L.trees && settings.quality !== 'low' && Math.random() < str * dt * 14) {
       const wx = Math.cos(wind.a), wy = Math.sin(wind.a);
       const x = cam.x - wx * 260 + rand(-220, 220), y = cam.y - wy * 400 + rand(-400, 400);
       particles.push({ x, y, vx: wx * 140 * str, vy: wy * 140 * str, life: 3, max: 3, color: ['#6ab04c', '#c9a227', '#a0522d', '#4caf50'][Math.floor(Math.random() * 4)], size: 5, leaf: true, rot: Math.random() * TAU, spin: rand(-6, 6) });
@@ -956,7 +981,7 @@
     const amount = dmg * DIFF().dmg * (p.vehicle ? 0.5 : 1);
     p.hp -= amount;
     p.hurtT = 0.25; shake = Math.max(shake, 6); sfx('hurt');
-    try { if (navigator.vibrate) navigator.vibrate(30); } catch (e) { /* */ }
+    try { if (settings.vibrate && navigator.vibrate) navigator.vibrate(30); } catch (e) { /* */ }
     if (p.hp <= 0) { p.hp = 0; state = 'dead'; stateT = 0; addParticles(p.x, p.y, 40, '#8b0000', 200, 0.9, 4); }
   }
   function hurtAlly(a, dmg) {
@@ -1853,6 +1878,7 @@
     }
   }
   function drawWindStreaks() {
+    if (settings.quality === 'low') return;
     const str = wind.base + wind.gust * 1.3;
     if (str < 0.15) return;
     const wx = Math.cos(wind.a), wy = Math.sin(wind.a);
@@ -2141,27 +2167,32 @@
     g.addColorStop(0, '#1a0e1a'); g.addColorStop(0.6, '#2a1016'); g.addColorStop(1, '#4a1a10');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     drawEmbers();
-    drawSwordEmblem(W / 2, H * 0.2, Math.min(96, H * 0.11), Math.sin(menuT) * 0.05);
+    drawSwordEmblem(W / 2, H * 0.17, Math.min(86, H * 0.1), Math.sin(menuT) * 0.05);
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; rr(W - 120, 14, 106, 30, 15); ctx.fill();
     drawCoinCount(W - 26, 34, 15, true);
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = '800 15px system-ui, sans-serif'; ctx.fillText('THE', W / 2, H * 0.36);
+    ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = '800 15px system-ui, sans-serif'; ctx.fillText('THE', W / 2, H * 0.31);
     const fs = Math.round(Math.min(66, W * 0.17));
     ctx.font = `900 ${fs}px Georgia, "Times New Roman", serif`;
-    ctx.lineWidth = 7; ctx.strokeStyle = OUT; ctx.strokeText('CURSED', W / 2, H * 0.36 + fs * 0.95);
-    ctx.fillStyle = '#fbf4e8'; ctx.fillText('CURSED', W / 2, H * 0.36 + fs * 0.95);
-    ctx.fillStyle = '#ffcc80'; ctx.font = '800 13px system-ui, sans-serif'; ctx.fillText('SERIES 1', W / 2, H * 0.36 + fs * 1.35);
+    ctx.lineWidth = 7; ctx.strokeStyle = OUT; ctx.strokeText('CURSED', W / 2, H * 0.31 + fs * 0.95);
+    ctx.fillStyle = '#fbf4e8'; ctx.fillText('CURSED', W / 2, H * 0.31 + fs * 0.95);
+    ctx.fillStyle = '#ffcc80'; ctx.font = '800 13px system-ui, sans-serif'; ctx.fillText('SEASON 1', W / 2, H * 0.31 + fs * 1.35);
     ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = '600 13px system-ui, sans-serif';
-    ctx.fillText(profile ? `Playing as ${profile.name} · ${heroChar().name} · ${DIFF().label}` : 'One sword. One promise. One long road.', W / 2, H * 0.36 + fs * 1.35 + 20);
-    const bw = Math.min(280, W - 50), bx = W / 2 - bw / 2;
-    let y = H * 0.56;
-    const cont = unlocked > 1 && profile;
-    uiButton(bx, y, bw, 52, cont ? `CONTINUE: EPISODE ${unlocked}` : 'NEW GAME', () => playFrom(cont ? unlocked - 1 : 0)); y += 62;
-    uiButton(bx, y, bw, 46, 'EPISODES', () => needProfile(() => { state = 'levels'; }), '#37474f'); y += 56;
-    uiButton(bx, y, bw, 46, 'CHARACTER SHOP', () => needProfile(() => { state = 'shop'; shopMsg = ''; }), '#d17a00'); y += 56;
-    uiButton(bx, y, bw, 46, 'PROFILE & SETTINGS', () => openPanel(false), '#fbf4e8');
+    ctx.fillText(`Nimue · ${heroChar().name} · ${DIFF().label}`, W / 2, H * 0.31 + fs * 1.35 + 20);
+    const bw = Math.min(290, W - 50), bx = W / 2 - bw / 2, gap = Math.min(56, (H * 0.46) / 5);
+    let y = H * 0.5;
+    let label, go;
+    if (!profile) { label = 'NEW GAME'; go = () => playFrom(0); }
+    else if (!progress.ch1Done) { label = `CONTINUE: EPISODE ${unlocked}`; go = () => playFrom(unlocked - 1); }
+    else if (!progress.ch2Done) { label = 'CONTINUE: CHAPTER 2'; go = () => playChapter2(); }
+    else { label = 'PLAY CHAPTER 2 AGAIN'; go = () => playChapter2(); }
+    uiButton(bx, y, bw, Math.min(52, gap - 6), label, go); y += gap;
+    uiButton(bx, y, bw, Math.min(46, gap - 8), 'CHAPTERS', () => needProfile(() => { state = 'levels'; }), '#37474f'); y += gap;
+    uiButton(bx, y, bw, Math.min(46, gap - 8), 'CHARACTER SHOP', () => needProfile(() => { state = 'shop'; shopMsg = ''; }), '#d17a00'); y += gap;
+    uiButton(bx, y, bw, Math.min(46, gap - 8), "NIMUE'S LOOK", () => openPanel('look'), '#fbf4e8'); y += gap;
+    uiButton(bx, y, bw, Math.min(46, gap - 8), 'SETTINGS', () => openPanel('settings'), '#fbf4e8');
     ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.font = '500 11px system-ui, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(Cloud.signedIn ? 'Progress is saved to your Google account' : isTouch ? 'Hold your phone upright' : 'WASD move · Space attack · 1-3 weapons · R roots · E car', W / 2, H - 16);
+    ctx.fillText(Cloud.signedIn ? 'Progress is saved to your Google account' : isTouch ? 'Hold your phone upright' : 'WASD move · Space attack · 1-3 weapons · R roots · E car', W / 2, H - 14);
   }
   function drawShop() {
     const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -2204,14 +2235,26 @@
   function drawLevels() {
     ctx.fillStyle = '#1a0e14'; ctx.fillRect(0, 0, W, H);
     drawEmbers();
-    ctx.textAlign = 'center'; ctx.fillStyle = '#fbf4e8'; ctx.font = '900 30px Georgia, serif'; ctx.fillText('Series 1', W / 2, 66);
-    ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = '600 13px system-ui, sans-serif'; ctx.fillText(`The road to Ravensgate · ${DIFF().label}`, W / 2, 90);
-    const bw = Math.min(310, W - 36), bx = W / 2 - bw / 2;
+    ctx.textAlign = 'center'; ctx.fillStyle = '#fbf4e8'; ctx.font = '900 28px Georgia, serif'; ctx.fillText('Season 1', W / 2, 50);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = '600 13px system-ui, sans-serif'; ctx.fillText(`Difficulty: ${DIFF().label}`, W / 2, 72);
+    const bw = Math.min(320, W - 32), bx = W / 2 - bw / 2;
+    const row = clamp((H - 250) / 10.5, 38, 54), bh = row - 8;
+    let y = 92;
+    const label = t => { ctx.fillStyle = '#ffcc80'; ctx.font = '900 12px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText(t, bx + 4, y + 12); y += 20; };
+    label('CHAPTER 1: THE ROAD TO RAVENSGATE');
     LEVELS.forEach((lv, i) => {
-      const locked = i + 1 > unlocked;
-      uiButton(bx, 116 + i * 66, bw, 52, locked ? `🔒  Episode ${i + 1}` : `Episode ${i + 1}: ${lv.name}`, () => playFrom(i), i + 1 === unlocked ? '#c62828' : '#37474f', locked, true);
+      const locked = i + 1 > unlocked && !settings.unlockAll;
+      uiButton(bx, y, bw, bh, locked ? `Locked: Episode ${i + 1}` : `Episode ${i + 1}: ${lv.name}`, () => playFrom(i), i + 1 === unlocked && !progress.ch1Done ? '#c62828' : '#37474f', locked, true);
+      y += row;
     });
-    uiButton(bx, 116 + LEVELS.length * 66 + 14, bw, 44, 'BACK', () => { state = 'menu'; }, '#fbf4e8');
+    y += 4; label('CHAPTER 2: ' + DATA.chapter2.name.toUpperCase() + ' (3D)');
+    uiButton(bx, y, bw, bh + 4, ch2Open() ? 'Play Chapter 2' : 'Locked: finish Chapter 1', () => playChapter2(), '#6a1b9a', !ch2Open(), true);
+    y += row + 8;
+    (DATA.comingChapters || []).forEach((n, i) => {
+      ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.font = '700 12px system-ui, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(`Chapter ${i + 3}: ${n} · coming soon`, bx + 4, y + 12); y += 20;
+    });
+    uiButton(bx, Math.min(y + 8, H - 54), bw, 42, 'BACK', () => { state = 'menu'; }, '#fbf4e8');
   }
   function drawStory() {
     const page = story.pages[story.i];
@@ -2238,7 +2281,7 @@
     const bw = Math.min(270, W - 50), bx = W / 2 - bw / 2;
     uiButton(bx, H * 0.38, bw, 52, 'RESUME', () => { state = 'play'; });
     uiButton(bx, H * 0.38 + 64, bw, 46, 'RESTART LEVEL', () => beginLevel(levelIndex), '#37474f');
-    uiButton(bx, H * 0.38 + 122, bw, 46, 'PROFILE & SETTINGS', () => openPanel(false), '#fbf4e8');
+    uiButton(bx, H * 0.38 + 122, bw, 46, 'SETTINGS', () => openPanel('settings'), '#fbf4e8');
     uiButton(bx, H * 0.38 + 180, bw, 46, 'MAIN MENU', () => { state = 'menu'; }, '#37474f');
   }
   function drawComplete() {
@@ -2278,6 +2321,7 @@
     uiButtons = [];
     ctx.fillStyle = '#0b0f14'; ctx.fillRect(0, 0, W, H);
     if (state === 'menu') { drawMenu(); return; }
+    if (state === 'runner') return;
     if (state === 'levels') { drawLevels(); return; }
     if (state === 'shop') { drawShop(); return; }
     if (state === 'story') { drawStory(); return; }
@@ -2373,7 +2417,7 @@
     if (state === 'story' && adv) { advanceStory(); return; }
     if (state === 'complete' && adv && stateT > 0.8) { afterComplete(); return; }
     if (state === 'dead' && adv && stateT > 0.8) { beginLevel(levelIndex); return; }
-    if (state === 'menu' && adv) { playFrom(unlocked > 1 && profile ? unlocked - 1 : 0); return; }
+    if (state === 'menu' && adv) { if (progress.ch1Done) playChapter2(); else playFrom(profile ? unlocked - 1 : 0); return; }
     if (state === 'paused' && (e.code === 'Escape' || e.code === 'KeyP')) { state = 'play'; return; }
     if ((state === 'shop' || state === 'levels') && e.code === 'Escape') { state = 'menu'; return; }
     if (state !== 'play') return;
@@ -2403,54 +2447,79 @@
       el.appendChild(b);
     });
   }
+  let panelMode = 'look', resetArmed = 0;
+  function segSet(id, val) { for (const b of $(id).children) b.setAttribute('aria-pressed', String(b.dataset.v === val)); }
   function syncPanel() {
     if (!panel || !draft) return;
     for (const [id, key] of [['pSkin', 'skin'], ['pHair', 'hair'], ['pOutfit', 'outfit']]) for (const b of $(id).children) b.setAttribute('aria-pressed', String(b.dataset.c === draft[key]));
-    for (const b of $('pDiff').children) b.setAttribute('aria-pressed', String(b.dataset.v === draft.difficulty));
-    for (const b of $('pAuto').children) b.setAttribute('aria-pressed', String((b.dataset.v === 'on') === draft.autoFire));
+    segSet('pDiff', draft.difficulty); segSet('pAuto', draft.autoFire ? 'on' : 'off'); segSet('pSound', draft.sound ? 'on' : 'off');
+    segSet('pVib', draft.vibrate ? 'on' : 'off'); segSet('pQual', draft.quality); segSet('pUnlock', draft.unlockAll ? 'on' : 'off');
     $('gLabel').textContent = Cloud.signedIn ? 'Sign out of Google' : 'Sign in with Google';
     $('gBtn').disabled = !Cloud.enabled;
-    $('gStatus').textContent = Cloud.enabled ? (Cloud.signedIn ? Cloud.status : 'Sign in to save your progress and continue on any device.') : 'Google sign-in is not set up yet. Progress is saved on this device.';
+    $('gStatus').textContent = Cloud.enabled ? (Cloud.signedIn ? Cloud.status : 'Sign in to save your progress and carry on from any device.') : 'Google sign-in is not set up yet. Progress is saved on this device.';
+    const inst = window.CursedInstall;
+    $('pInstall').hidden = !inst || inst.installed();
+    $('pInstallHelp').textContent = inst && inst.installed() ? 'The Cursed is installed on this device.' : '';
+    $('pReset').textContent = resetArmed > Date.now() ? 'Tap again to reset' : 'Reset progress';
     drawPreview();
   }
   function drawPreview() {
-    const pc = $('pPreview'); if (!pc) return;
+    const pc = $('pPreview'); if (!pc || panelMode !== 'look') return;
     const g = pc.getContext('2d');
     const saved = ctx; ctx = g;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, pc.width, pc.height);
     drawBust(lookFor(heroChar(), draft), '#ffe0b2', pc.width / 2, pc.height / 2, Math.min(pc.width, pc.height) / 2 - 6);
     ctx = saved;
   }
-  function openPanel(creating, done) {
+  function openPanel(mode, done, firstTime) {
     if (!panel) { if (done) done(); return; }
+    panelMode = mode === 'settings' ? 'settings' : 'look';
     const p = profile || {};
-    draft = { name: p.name || '', skin: p.skin || SKINS[1], hair: p.hair || HAIRS[1], outfit: p.outfit || OUTFITS[0], difficulty: settings.difficulty, autoFire: settings.autoFire };
-    $('pTitle').textContent = creating ? 'Create your heroine' : 'Profile & settings';
-    $('pSave').textContent = creating ? 'Start the adventure' : 'Save';
-    $('pName').value = draft.name;
-    panelDone = done || null; panelOpen = true; panel.hidden = false;
+    draft = { skin: p.skin || SKINS[1], hair: p.hair || HAIRS[1], outfit: p.outfit || OUTFITS[0], difficulty: settings.difficulty, autoFire: settings.autoFire,
+      sound: !muted, vibrate: settings.vibrate, quality: settings.quality, unlockAll: settings.unlockAll };
+    for (const sec of panel.querySelectorAll('[data-sec]')) sec.hidden = sec.dataset.sec !== panelMode;
+    $('pTitle').textContent = panelMode === 'settings' ? 'Settings' : "Nimue's look";
+    $('pSave').textContent = firstTime ? 'Start the adventure' : 'Save';
+    panelDone = done || null; panelOpen = true; panel.hidden = false; resetArmed = 0;
     touches.clear(); joy.active = false;
     syncPanel();
-    setTimeout(() => { if (creating) $('pName').focus(); }, 50);
   }
   if (panel) {
     makeSwatches($('pSkin'), SKINS, 'skin'); makeSwatches($('pHair'), HAIRS, 'hair'); makeSwatches($('pOutfit'), OUTFITS, 'outfit');
-    for (const b of $('pDiff').children) b.addEventListener('click', () => { draft.difficulty = b.dataset.v; syncPanel(); });
-    for (const b of $('pAuto').children) b.addEventListener('click', () => { draft.autoFire = b.dataset.v === 'on'; syncPanel(); });
-    $('pName').addEventListener('input', () => { draft.name = $('pName').value; });
+    const seg = (id, fn) => { for (const b of $(id).children) b.addEventListener('click', () => { fn(b.dataset.v); syncPanel(); }); };
+    seg('pDiff', v => { draft.difficulty = v; });
+    seg('pAuto', v => { draft.autoFire = v === 'on'; });
+    seg('pSound', v => { draft.sound = v === 'on'; });
+    seg('pVib', v => { draft.vibrate = v === 'on'; });
+    seg('pQual', v => { draft.quality = v; });
+    seg('pUnlock', v => { draft.unlockAll = v === 'on'; });
     $('gBtn').addEventListener('click', async () => {
       if (Cloud.signedIn) { Cloud.signOut(); syncPanel(); return; }
       const ok = await Cloud.signIn(false);
       if (ok) await mergeCloud();
       syncPanel();
     });
+    $('pInstall').addEventListener('click', async () => {
+      const inst = window.CursedInstall; if (!inst) return;
+      const help = inst.help();
+      if (inst.canPrompt()) await inst.prompt(); else $('pInstallHelp').textContent = help;
+    });
+    $('pReset').addEventListener('click', () => {
+      if (resetArmed > Date.now()) {
+        try { localStorage.removeItem('cursed_save'); } catch (e) { /* */ }
+        location.reload(); return;
+      }
+      resetArmed = Date.now() + 3000; syncPanel(); setTimeout(syncPanel, 3100);
+    });
     Cloud.onChange(() => { if (panelOpen) syncPanel(); });
     $('pForm').addEventListener('submit', e => {
       e.preventDefault();
-      const name = $('pName').value.replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 14);
-      if (!name) { $('pName').focus(); $('pName').placeholder = 'Please type a name'; return; }
-      profile = { name, skin: draft.skin, hair: draft.hair, outfit: draft.outfit };
-      settings.difficulty = draft.difficulty; settings.autoFire = draft.autoFire;
+      if (panelMode === 'look' || !profile) profile = { name: 'Nimue', skin: draft.skin, hair: draft.hair, outfit: draft.outfit };
+      if (panelMode === 'settings') {
+        settings.difficulty = draft.difficulty; settings.autoFire = draft.autoFire; settings.vibrate = draft.vibrate;
+        settings.quality = draft.quality; settings.unlockAll = draft.unlockAll;
+        if (muted === draft.sound) toggleMute();
+      }
       saveProgress();
       panel.hidden = true; panelOpen = false;
       const d = panelDone; panelDone = null; if (d) d();

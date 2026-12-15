@@ -2,13 +2,16 @@
 
 A story-driven cartoon action game for phones, held upright.
 
-The player names the heroine and chooses her look. She can control plants, and after the Blackcoats burn her
-village of Thornbury she carries her parents' cursed sword to the witch Morwenna in the city of Ravensgate.
-Her best friend Poppy goes with her, and on the road they meet the hunter Callum.
+Nimue can control plants. After the Blackcoats burn her village of Thornbury, she carries her parents' cursed sword
+to the witch Morwenna in the city of Ravensgate, and from there, chased by demons called the Hollow, across the sea
+to the Isle of Avalon. Her best friend Poppy goes with her, and on the road they meet the hunter Callum.
+The full story of Season 1 is in the book *The Cursed*.
 
 Plain HTML, CSS and JavaScript, so there is **no build step**.
 
-## Series 1: episodes
+## Season 1
+
+### Chapter 1: The Road to Ravensgate (top-down action, 5 episodes)
 
 | # | Episode | What happens | Unlocks |
 |---|---|---|---|
@@ -17,6 +20,16 @@ Plain HTML, CSS and JavaScript, so there is **no build step**.
 | 3 | The Twin Rivers | Fight across guarded bridges, beat the bridge captain, escape Blackcoat cars. | Pistol |
 | 4 | The Highwaymen's Road | Drive the Land Rover, escape Blackcoat cars, meet Callum, break the blockade. | Callum |
 | 5 | The Gates of Ravensgate | Fight to the gate and defeat the Warden (boss). | — |
+
+### Chapter 2: The Hollow Hunt (3D chase, NEW)
+
+| Stage | What happens |
+|---|---|
+| 1. Ravensgate | Run from the Hollow through the burning streets: swipe left/right, swipe up to jump, down to slide. Fire, carts, beams, pits. |
+| 2. The Road West | Drive the lorry down the motorway, dodge wrecks, tap to shoot Hollow riders (auto-fire if on). |
+| 3. Saltmarsh Harbour | Fight the Blackcoats on the quay with the sword (it tires her) or pistol, then board the Grey Gull. |
+
+Chapters 3 to 5 (The Grey Sea, The Isle of Avalon, War for Avalon) are written in the book and come in the next updates.
 
 ## Features
 
@@ -36,20 +49,28 @@ Plain HTML, CSS and JavaScript, so there is **no build step**.
 ## Files
 
 ```
-index.html       <- the page (also holds the profile panel and install popup)
-css/style.css    <- layout and the profile/install styles
-js/config.js     <- YOUR SETTINGS: put your Google Client ID here
-js/levels.js     <- STORY, DIALOGUE, CHARACTERS AND LEVEL MAPS
-js/game.js       <- the game engine (numbers to tweak are in CONFIG at the top)
-js/cloud.js      <- Google sign-in and cloud save
-js/install.js    <- "install the app" popup
-sw.js            <- lets the game install and work offline
-manifest.json    <- app name and icons
-icons/           <- app icons
-_headers         <- Cloudflare caching rules
-wrangler.jsonc   <- Cloudflare config
-.assetsignore    <- files Cloudflare should not publish
+index.html            <- the page (profile/settings panel, install popup)
+css/style.css         <- layout
+js/config.js          <- YOUR SETTINGS: Google Client ID
+js/levels.js          <- STORY, DIALOGUE, CHARACTERS AND CHAPTER 1 MAPS, Chapter 2 story pages
+js/game.js            <- Chapter 1 engine, menus, shop, settings
+js/runner.js          <- Chapter 2 (3D chase)
+js/cloud.js           <- Google sign-in and cloud save
+js/install.js         <- "install the app" popup
+vendor/               <- three.js 3D engine (MIT licence)
+models/hero.glb       <- 3D character used for Nimue, Poppy and Callum
+models/blackcoat.glb  <- 3D Blackcoat soldier
+sw.js                 <- offline support (needed to install)
+privacy.html          <- privacy policy (needed by Google Play and the App Store)
+manifest.json, icons/ <- app name and icons
+capacitor.config.json <- for building the App Store / Play Store apps
+wrangler.jsonc, _headers, .assetsignore <- Cloudflare
 ```
+
+## Seeing your updates
+
+Every new version changes the `?v=` numbers in `index.html` and the `VERSION` in `sw.js`, so phones fetch the new
+files. If an old version still shows: close the game fully and open it again (installed apps update on the second launch).
 
 ## Put it on GitHub
 
@@ -98,3 +119,27 @@ The **Sign in with Google** button in *Profile & settings* then works.
 | ROOTS button | R | Vines hold nearby enemies still and hurt them |
 | DRIVE / EXIT button | E | Get in or out of a vehicle |
 | Pause button (top right) | P / Esc | Pause, restart, settings, main menu |
+
+## Publishing to Google Play and the App Store
+
+The game is a Progressive Web App, so it can be packaged for both stores without rewriting it.
+
+**Before you start:** put your contact email in `privacy.html`, and use your own domain if you have one.
+
+**Google Play (easiest route: PWABuilder)**
+1. Go to **pwabuilder.com**, enter your game's address (for example `https://the-cursed.yourname.workers.dev`).
+2. Click **Package for stores → Android**. Package ID: `uk.co.thecursed.game` (or your own). Download the zip.
+3. Upload the `.aab` file to the **Google Play Console** (one-time $25 developer fee).
+4. Copy the `assetlinks.json` file from the download into a folder called `.well-known` in this project, commit,
+   so the app opens full screen without a browser bar.
+5. Privacy policy URL for the store listing: `https://<your address>/privacy.html`.
+
+**Apple App Store**
+- PWABuilder → **iOS** creates an Xcode project. Or use **Capacitor** (`capacitor.config.json` is included):
+  `npm i @capacitor/core @capacitor/cli @capacitor/ios`, copy the game files into a `www` folder, `npx cap add ios`, `npx cap open ios`.
+- Building for iPhone needs a Mac with Xcode and an Apple Developer account ($99 a year).
+
+**3D characters for the store version:** `models/hero.glb` and `models/blackcoat.glb` come from the three.js examples
+(originally Mixamo characters). Before you publish, download your own characters and animations free from
+**mixamo.com** (Adobe account), export them as `.glb`, and replace these two files with the same names. That way you
+hold the licence for them yourself. Any character with "Idle" and "Run" animations works.

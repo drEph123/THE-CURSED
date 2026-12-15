@@ -2,7 +2,7 @@
  * THE CURSED — story, characters and level designs.
  * Edit names, dialogue and maps here; the engine is in game.js.
  *
- * {name} is replaced with the name the player chose for the heroine.
+ * {name} is replaced with the heroine's name, Nimue.
  * Every level is played bottom → top (start near the bottom, exit at the top).
  *
  * Step fields:
@@ -38,11 +38,28 @@ window.CURSED = {
     { title: 'The Blackcoats', text: 'One night, the Blackcoats rode into Thornbury. They were looking for her.' },
   ],
 
+  // end of Chapter 1 (leads straight into Chapter 2)
   ending: [
     { title: 'Ravensgate', text: 'The great gates of Ravensgate swung open. {name}, Poppy and Callum stepped into the city of the witch.' },
-    { title: 'Morwenna', text: 'Somewhere in its towers, the witch Morwenna was waiting. And she already knew {name}\'s name.' },
-    { title: 'End of Series 1', text: 'Thank you for playing. Series 2 is coming soon.' },
+    { title: 'End of Chapter 1', text: 'Morwenna was waiting at the top of her tower. And she already knew {name}\'s name.' },
   ],
+
+  // Chapter 2: The Hollow Hunt (3D chase, see runner.js)
+  chapter2: {
+    name: 'The Hollow Hunt',
+    intro: [
+      { title: 'Chapter 2: The Hollow Hunt', text: 'Morwenna laid the sword on her table. "This blade is not cursed," she said. "It is a lock."' },
+      { title: 'The Lock', text: '"Under this city is a gate. Behind it are the Hollow, demons of ash and hunger. The sword keeps the gate shut."' },
+      { title: 'The Gate Breaks', text: 'The tower shook. "Mordaunt has spilled blood on the gate stones," said the witch. "Take the sword west, to the sea, and sail for Avalon."' },
+      { title: 'Run', text: '"I shall slow them down. Now, child: run. And whatever you hear behind you, do not stop."' },
+    ],
+    outro: [
+      { title: 'The Grey Gull', text: 'The trawler pulled away from the quay. On the dockside, the Hollow howled. They cannot cross running water.' },
+      { title: 'At Sea', text: 'For the first time in two days, {name} sat down. Callum put his jacket round her shoulders, and she let him.' },
+      { title: 'Coming Next', text: 'Chapter 3: The Grey Sea. Boat battles on the way to the Isle of Avalon. Coming in the next update.' },
+    ],
+  },
+  comingChapters: ['The Grey Sea', 'The Isle of Avalon', 'War for Avalon'],
 
   levels: [
     // ------------------------------------------------------------------ 1
@@ -59,7 +76,7 @@ window.CURSED = {
       ],
       home: { x: 450, y: 300, w: 140, h: 90 },
       burning: 0.55,
-      trees: [{ x: 0, y: 170, w: 60, h: 2030, n: 24 }, { x: 1340, y: 170, w: 60, h: 2030, n: 24 }, { x: 0, y: 0, w: 1400, h: 140, n: 30 }],
+      trees: [{ x: 0, y: 170, w: 70, h: 2030, n: 45, spacing: 0.6 }, { x: 1330, y: 170, w: 70, h: 2030, n: 45, spacing: 0.6 }, { x: 0, y: 0, w: 1400, h: 145, n: 60, spacing: 0.6 }],
       pickups: 8,
       groups: [
         { id: 'g1', x: 700, y: 1700, r: 80, units: [['raider', 3]] },
@@ -99,7 +116,7 @@ window.CURSED = {
         { x: 300, y: 0, w: 120, h: 1660, type: 'dirt' },
       ],
       clearings: [{ x: 360, y: 950, r: 210 }, { x: 1350, y: 900, r: 200 }, { x: 1300, y: 2300, r: 160 }],
-      trees: [{ x: 0, y: 0, w: 1800, h: 3000, n: 780 }],
+      trees: [{ x: 0, y: 0, w: 1800, h: 3000, n: 1500, spacing: 0.6 }],
       rocks: [{ x: 0, y: 0, w: 1800, h: 3000, n: 40 }],
       pickups: 14,
       groups: [
@@ -149,7 +166,7 @@ window.CURSED = {
         { x: 380, y: 1840, w: 590, h: 100, type: 'dirt' }, { x: 380, y: 1840, w: 120, h: 160, type: 'dirt' },
         { x: 850, y: 1840, w: 570, h: 100, type: 'dirt' }, { x: 1300, y: 1840, w: 120, h: 160, type: 'dirt' },
       ],
-      trees: [{ x: 0, y: 0, w: 1800, h: 3000, n: 260, town: true }],
+      trees: [{ x: 0, y: 0, w: 1800, h: 3000, n: 420, town: true, spacing: 0.7 }],
       rocks: [{ x: 0, y: 1930, w: 1800, h: 300, n: 30 }, { x: 0, y: 930, w: 1800, h: 330, n: 30 }],
       pickups: 16,
       groups: [

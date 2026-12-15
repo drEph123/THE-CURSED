@@ -8,40 +8,47 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="The Cursed">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="The Cursed - a story-driven action game. Carry a cursed sword through a burning village, Wychwood Forest, the Twin Rivers and the Highwaymen's Road to the witch of Ravensgate.">
+  <meta name="description" content="The Cursed - a British fantasy action game. Nimue carries a cursed sword from a burning village to the Isle of Avalon, chased by demons, Blackcoats and enemy ships.">
   <title>The Cursed</title>
+  <meta name="claude:search" content="The Cursed is a British fantasy action game played upright on a phone. Nimue carries a cursed sword: Chapter 1 is top-down action through a burning village, forests, rivers and a highwaymen's road; Chapter 2 is a 3D Temple Run style chase from demons through a city, a lorry chase and a harbour fight. Coins, character shop, settings, Easy/Normal/Hard.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=5">
 </head>
 <body>
   <div id="app">
     <div id="frame">
       <canvas id="game"></canvas>
 
-      <!-- profile & settings -->
+      <!-- Nimue's look & settings (one panel, two modes) -->
       <div id="panel" hidden>
         <form class="card" id="pForm" autocomplete="off">
-          <h2 id="pTitle">Create your heroine</h2>
-          <canvas id="pPreview" width="160" height="170"></canvas>
-          <label class="field">Her name
-            <input id="pName" maxlength="14" placeholder="Type a name" required>
-          </label>
-          <div class="row"><span>Skin</span><div class="sw" id="pSkin"></div></div>
-          <div class="row"><span>Hair</span><div class="sw" id="pHair"></div></div>
-          <div class="row"><span>Outfit</span><div class="sw" id="pOutfit"></div></div>
-          <div class="row"><span>Difficulty</span>
-            <div class="seg" id="pDiff">
-              <button type="button" data-v="easy">Easy</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="hard">Hard</button>
+          <h2 id="pTitle">Nimue's look</h2>
+          <div data-sec="look">
+            <canvas id="pPreview" width="160" height="160"></canvas>
+            <div class="row"><span>Skin</span><div class="sw" id="pSkin"></div></div>
+            <div class="row"><span>Hair</span><div class="sw" id="pHair"></div></div>
+            <div class="row"><span>Outfit</span><div class="sw" id="pOutfit"></div></div>
+          </div>
+          <div data-sec="settings">
+            <div class="row"><span>Difficulty</span>
+              <div class="seg" id="pDiff"><button type="button" data-v="easy">Easy</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="hard">Hard</button></div>
             </div>
-          </div>
-          <div class="row"><span>Auto-fire</span>
-            <div class="seg" id="pAuto"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div>
-          </div>
-          <div class="google">
-            <button type="button" id="gBtn" class="gbtn"><span class="g">G</span><span id="gLabel">Sign in with Google</span></button>
-            <p id="gStatus"></p>
+            <div class="row"><span>Sound</span><div class="seg" id="pSound"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div></div>
+            <div class="row"><span>Vibration</span><div class="seg" id="pVib"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div></div>
+            <div class="row"><span>Auto-fire</span><div class="seg" id="pAuto"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div></div>
+            <div class="row"><span>Graphics</span><div class="seg" id="pQual"><button type="button" data-v="high">High</button><button type="button" data-v="low">Fast</button></div></div>
+            <div class="row"><span>Unlock all chapters</span><div class="seg" id="pUnlock"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div></div>
+            <div class="google">
+              <button type="button" id="gBtn" class="gbtn"><span class="g">G</span><span id="gLabel">Sign in with Google</span></button>
+              <p id="gStatus"></p>
+            </div>
+            <div class="extra">
+              <button type="button" id="pInstall" class="lite">Install the app</button>
+              <button type="button" id="pReset" class="lite danger">Reset progress</button>
+            </div>
+            <p class="small" id="pInstallHelp"></p>
           </div>
           <button type="submit" class="primary" id="pSave">Save</button>
         </form>
@@ -62,10 +69,11 @@
       <p>Turn your phone upright to play</p>
     </div>
   </div>
-  <script src="js/config.js"></script>
-  <script src="js/levels.js"></script>
-  <script src="js/cloud.js"></script>
-  <script src="js/install.js"></script>
-  <script src="js/game.js"></script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+  <script src="js/config.js?v=5"></script>
+  <script src="js/levels.js?v=5"></script>
+  <script src="js/cloud.js?v=5"></script>
+  <script src="js/install.js?v=5"></script>
+  <script src="js/game.js?v=5"></script>
 </body>
 </html>
