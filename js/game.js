@@ -27,7 +27,8 @@
     gun:   { label: 'PISTOL', rate: 0.16, speed: 960, damage: 16, life: 0.55, range: 460 },
   };
   // The sword is the strongest weapon, so it tires her out
-  const STAMINA = { max: 100, cost: 22, regen: 18, delay: 0.6, exhaust: 2.4 };
+  // The sword is the strongest weapon: in a fight she can hold it for about 5 seconds, then she must get her strength back
+  const STAMINA = { max: 100, drain: 20, regen: 14, delay: 0.4 };
   const ROOTS = { cooldown: 9, radius: 200, hold: 3.2, dps: 12 };
 
   const ENEMY = {
@@ -142,7 +143,7 @@
   // ======================= PROFILE & SAVE =======================
   let profile = null;            // { name, skin, hair, outfit }
   let settings = { difficulty: 'normal', autoFire: true, vibrate: true, quality: 'high', unlockAll: false };
-  let progress = { ch1Done: false, ch2Done: false };
+  let progress = { ch1Done: false, ch2Done: false, tutorialSeen: false, coachDone: false, runnerTutorial: false };
   let unlocked = 1, coins = 0, owned = ['village'], charId = 'village';
   (function loadLocal() {
     try {
@@ -498,7 +499,8 @@
     needProfile(() => {
       levelIndex = i;
       const lv = LEVELS[i];
-      showStory((i === 0 ? DATA.prologue : []).concat(lv.intro || []), () => beginLevel(i));
+      const go = () => showStory((i === 0 ? DATA.prologue : []).concat(lv.intro || []), () => beginLevel(i));
+      if (!progress.tutorialSeen) openHowTo('menu', go); else go();
     });
   }
 
@@ -524,6 +526,7 @@
     wind.a = rand(0, TAU); wind.base = lv.wind || 0; wind.gust = 0; wind.gt = rand(6, 10); wind.told = false;
     stepIndex = -1; curStep = null; goalText = ''; dialog = null;
     cam.x = player.x; cam.y = player.y;
+    coach = i === 0 && !progress.coachDone ? { step: 0, t: 0, sx: player.x, sy: player.y, k0: 0 } : null;
     state = 'play'; stateT = 0;
     nextStep();
   }
@@ -606,8 +609,10 @@
   function launchRunner() {
     state = 'runner'; touches.clear(); joy.active = false;
     const hearts = settings.difficulty === 'easy' ? 4 : settings.difficulty === 'hard' ? 2 : 3;
-    import('./runner.js?v=5').then(mod => mod.start({
-      frame: canvas.parentElement, heroName: heroName(), outfit: heroLook().top, quality: settings.quality, muted, vibrate: settings.vibrate,
+    import('./runner.js?v=6').then(mod => mod.start({
+      frame: canvas.parentElement, heroName: heroName(), tutorial: !progress.runnerTutorial,
+      onTutorialDone: () => { progress.runnerTutorial = true; saveProgress(); },
+      onMute: m => { if (m !== muted) toggleMute(); }, outfit: heroLook().top, quality: settings.quality, muted, vibrate: settings.vibrate,
       models: (window.CURSED_CONFIG && window.CURSED_CONFIG.models) || undefined,
       autoFire: settings.autoFire, difficulty: { dmg: DIFF().dmg, stam: DIFF().stam * (heroChar().stam || 1), hearts },
       onDone: r => {
@@ -669,6 +674,12 @@
     updatePickups(dt);
     updateEffects(dt);
     checkStep();
+    if (coach && !dialog) {
+      coach.t += dt;
+      if (coach.step === 0 && Math.hypot(player.x - coach.sx, player.y - coach.sy) > 90) { coach.step = 1; coach.t = 0; coach.k0 = kills; }
+      else if (coach.step === 1 && (kills > coach.k0 || coach.t > 7)) { coach.step = 2; coach.t = 0; }
+      else if (coach.step === 2 && coach.t > 5) { coach = null; progress.coachDone = true; saveProgress(); }
+    }
     if (toast.t > 0) toast.t -= dt;
   }
 
@@ -718,12 +729,25 @@
   function updatePlayer(dt) {
     const p = player;
     p.cool -= dt; p.hurtT -= dt; p.swingT -= dt; p.rootsCd -= dt; p.tapQ -= dt;
-    // sword energy
+    // sword energy: holding the sword in a fight drains it; when it is empty she switches weapon and recovers
+    const inFight = !!nearestTarget(p.x, p.y, 330);
+    if (p.weapon === 'sword' && inFight && p.exhausted <= 0) {
+      p.stam -= STAMINA.drain * DIFF().stam * (heroChar().stam || 1) * dt; p.stamT = STAMINA.delay;
+      if (p.stam <= 0) {
+        p.stam = 0; p.exhausted = 1; p.swordAuto = true; sfx('tired');
+        p.weapon = p.weapons.includes('gun') && p.ammo > 0 ? 'gun' : 'knife';
+        showToast(`{name} is exhausted! She switches to the ${p.weapon === 'gun' ? 'pistol' : 'knife'} while her strength comes back.`, 2.4);
+      }
+    } else if (p.stamT > 0) p.stamT -= dt;
+    else p.stam = Math.min(STAMINA.max, p.stam + STAMINA.regen * dt);
     if (p.exhausted > 0) {
-      p.exhausted -= dt;
-      if (Math.random() < dt * 6) particles.push({ x: p.x + rand(-8, 8), y: p.y - 14, vx: rand(-20, 20), vy: 30, life: 0.5, max: 0.5, color: '#7fd3ff', size: 3 });
+      if (Math.random() < dt * 5) particles.push({ x: p.x + rand(-8, 8), y: p.y - 14, vx: rand(-20, 20), vy: 30, life: 0.5, max: 0.5, color: '#7fd3ff', size: 3 });
+      if (p.stam >= STAMINA.max) {
+        p.exhausted = 0;
+        if (p.swordAuto && settings.autoFire) { p.weapon = 'sword'; showToast('Sword ready! Her strength is back.', 1.6); sfx('goal'); }
+        p.swordAuto = false;
+      }
     }
-    if (p.stamT > 0) p.stamT -= dt; else p.stam = Math.min(STAMINA.max, p.stam + STAMINA.regen * dt * (p.exhausted > 0 ? 0.6 : 1));
 
     if (p.vehicle) {
       driveVehicle(p.vehicle, dt, input.x, input.y);
@@ -751,10 +775,10 @@
     }
 
     // attacking: hold a second finger / Space, tap the screen, or auto-fire when facing an enemy
+    // automatic weapons: whatever she holds attacks the nearest enemy by itself
     let want = input.attack || p.tapQ > 0, target = null;
-    if (!want && settings.autoFire && (p.weapon === 'gun' || p.weapon === 'knife') && !(p.weapon === 'gun' && p.ammo <= 0)) {
-      const facing = p.vehicle ? p.vehicle.angle : p.angle;
-      target = nearestTarget(p.x, p.y, WEAPONS[p.weapon].range * 0.9, facing, 0.8);
+    if (!want && settings.autoFire && !(p.weapon === 'gun' && p.ammo <= 0)) {
+      target = nearestTarget(p.x, p.y, p.weapon === 'sword' ? 240 : WEAPONS[p.weapon].range * 0.9);
       if (target) want = true;
     }
     if (want && p.cool <= 0) { playerAttack(target); p.tapQ = 0; }
@@ -767,9 +791,7 @@
     }
     const Wp = WEAPONS[p.weapon];
     if (p.weapon === 'sword') {
-      if (p.exhausted > 0) { showToast('Too tired to swing the sword! Use another weapon.', 1.2); p.cool = 0.35; return; }
-      p.stam -= STAMINA.cost * DIFF().stam * (heroChar().stam || 1); p.stamT = STAMINA.delay;
-      if (p.stam <= 0) { p.stam = 0; p.exhausted = STAMINA.exhaust; sfx('tired'); showToast('{name} is exhausted!', 1.4); }
+      if (p.exhausted > 0) { p.weapon = p.weapons.includes('gun') && p.ammo > 0 ? 'gun' : 'knife'; p.cool = 0.2; return; }
     }
     const tgt = target || nearestTarget(p.x, p.y, Wp.range);
     let ang = tgt ? Math.atan2(tgt.y - p.y, tgt.x - p.x) : (p.vehicle ? p.vehicle.angle : p.angle);
@@ -813,6 +835,7 @@
   function selectWeapon(w) {
     const p = player;
     if (!p.weapons.includes(w)) return;
+    if (w === 'sword' && p.exhausted > 0) { showToast(`Too tired for the sword. Ready in ${Math.ceil((STAMINA.max - p.stam) / STAMINA.regen)}s.`, 1.4); return; }
     if (w === 'gun' && p.ammo <= 0) { showToast('No bullets. Find ammo boxes.', 1.2); return; }
     p.weapon = w; sfx('click');
   }
@@ -1994,7 +2017,7 @@
       const sf = clamp(p.stam / STAMINA.max, 0, 1);
       ctx.fillStyle = p.exhausted > 0 ? (Math.floor(menuT * 6) % 2 ? '#ef5350' : '#ffcdd2') : '#ffca28'; rr(62, 46, Math.max(4, 128 * sf), 8, 4); ctx.fill();
       rr(62, 46, 128, 8, 4); ctx.stroke();
-      ctx.fillStyle = p.exhausted > 0 ? '#c62828' : '#7a5a00'; ctx.font = '800 9px system-ui, sans-serif'; ctx.fillText(p.exhausted > 0 ? 'EXHAUSTED' : 'SWORD ENERGY', 62, 66);
+      ctx.fillStyle = p.exhausted > 0 ? '#c62828' : '#7a5a00'; ctx.font = '800 9px system-ui, sans-serif'; ctx.fillText(p.exhausted > 0 ? 'RESTING' : `SWORD ${Math.ceil(p.stam / STAMINA.drain)}s`, 62, 66);
     }
     drawCoinCount(190, 66, 11);
     allies.forEach((a, i) => {
@@ -2005,7 +2028,7 @@
     });
 
     // minimap
-    const mx = W - MM_W - 12, my = 52, s = MM_W / LW;
+    const mx = W - MM_W - 12, my = 66, s = MM_W / LW;
     ctx.fillStyle = OUT; rr(mx - 3, my - 3, MM_W + 6, MM_H + 6, 8); ctx.fill();
     ctx.drawImage(mmCanvas, mx, my, MM_W, MM_H);
     const g = goalTarget();
@@ -2024,6 +2047,8 @@
     ctx.font = '900 16px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('♪', hud.mute.x, hud.mute.y + 1); ctx.textBaseline = 'alphabetic';
     if (muted) { ctx.strokeStyle = '#e53935'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(hud.mute.x - 10, hud.mute.y - 10); ctx.lineTo(hud.mute.x + 10, hud.mute.y + 10); ctx.stroke(); }
+    ctx.font = '900 9px system-ui, sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.fillStyle = '#fff';
+    for (const [b, t] of [[hud.pause, 'PAUSE'], [hud.mute, muted ? 'SOUND OFF' : 'SOUND']]) { ctx.strokeText(t, b.x, b.y + 29); ctx.fillText(t, b.x, b.y + 29); }
 
     // objective
     let ty = Math.max(cardH + 20, my + MM_H + 12);
@@ -2096,7 +2121,22 @@
       if (it.kind === 'sword' && p.exhausted > 0) { ctx.fillStyle = 'rgba(200,40,40,0.35)'; rr(it.x, it.y, it.s, it.s, 14); ctx.fill(); }
       if (it.kind === 'car' && !p.vehicle) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.globalAlpha = 0.5 + Math.sin(menuT * 6) * 0.5; rr(it.x - 3, it.y - 3, it.s + 6, it.s + 6, 16); ctx.stroke(); ctx.globalAlpha = 1; }
     }
-    if (isTouch && levelTime < 6 && levelIndex === 0 && !joy.active) {
+    if (coach && !dialog) {
+      const lines = [['DRAG YOUR FINGER ANYWHERE', 'TO WALK'], ['ENEMIES! HER WEAPON ATTACKS', 'BY ITSELF. TAP TO ATTACK TOO'], ['TAP PAUSE TO STOP THE GAME', 'TAP SOUND FOR SOUND ON / OFF']][coach.step];
+      const y = H * 0.6;
+      ctx.fillStyle = 'rgba(20,12,16,0.78)'; rr(W / 2 - 150, y - 26, 300, 64, 14); ctx.fill();
+      ctx.font = '900 15px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd23f';
+      ctx.fillText(lines[0], W / 2, y); ctx.fillStyle = '#fff'; ctx.fillText(lines[1], W / 2, y + 24);
+      ctx.strokeStyle = OUT; ctx.lineWidth = 3;
+      if (coach.step === 0) {
+        const k = Math.sin(menuT * 2.5) * 40;
+        ctx.fillStyle = 'rgba(255,255,255,0.25)'; circle(W / 2, y + 110, 50);
+        shape(() => ctx.ellipse(W / 2 + k, y + 105, 12, 15, -0.3, 0, TAU), '#ffd7b5');
+      } else if (coach.step === 2) {
+        const bob = Math.sin(menuT * 6) * 5;
+        for (const b of [hud.pause, hud.mute]) shape(() => { ctx.moveTo(b.x, b.y + 46 + bob); ctx.lineTo(b.x - 10, b.y + 64 + bob); ctx.lineTo(b.x + 10, b.y + 64 + bob); ctx.closePath(); }, '#ffd23f');
+      }
+    } else if (isTouch && levelTime < 6 && levelIndex === 0 && !joy.active && progress.coachDone) {
       ctx.globalAlpha = Math.min(1, (6 - levelTime) / 2) * 0.9;
       ctx.fillStyle = '#fff'; ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.font = '900 15px system-ui, sans-serif'; ctx.textAlign = 'center';
       const y = H * 0.62;
@@ -2179,7 +2219,7 @@
     ctx.fillStyle = '#ffcc80'; ctx.font = '800 13px system-ui, sans-serif'; ctx.fillText('SEASON 1', W / 2, H * 0.31 + fs * 1.35);
     ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = '600 13px system-ui, sans-serif';
     ctx.fillText(`Nimue · ${heroChar().name} · ${DIFF().label}`, W / 2, H * 0.31 + fs * 1.35 + 20);
-    const bw = Math.min(290, W - 50), bx = W / 2 - bw / 2, gap = Math.min(56, (H * 0.46) / 5);
+    const bw = Math.min(290, W - 50), bx = W / 2 - bw / 2, gap = Math.min(54, (H * 0.47) / 6);
     let y = H * 0.5;
     let label, go;
     if (!profile) { label = 'NEW GAME'; go = () => playFrom(0); }
@@ -2189,6 +2229,7 @@
     uiButton(bx, y, bw, Math.min(52, gap - 6), label, go); y += gap;
     uiButton(bx, y, bw, Math.min(46, gap - 8), 'CHAPTERS', () => needProfile(() => { state = 'levels'; }), '#37474f'); y += gap;
     uiButton(bx, y, bw, Math.min(46, gap - 8), 'CHARACTER SHOP', () => needProfile(() => { state = 'shop'; shopMsg = ''; }), '#d17a00'); y += gap;
+    uiButton(bx, y, bw, Math.min(46, gap - 8), 'HOW TO PLAY', () => openHowTo('menu'), '#2e7d32'); y += gap;
     uiButton(bx, y, bw, Math.min(46, gap - 8), "NIMUE'S LOOK", () => openPanel('look'), '#fbf4e8'); y += gap;
     uiButton(bx, y, bw, Math.min(46, gap - 8), 'SETTINGS', () => openPanel('settings'), '#fbf4e8');
     ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.font = '500 11px system-ui, sans-serif'; ctx.textAlign = 'center';
@@ -2275,14 +2316,99 @@
     ctx.fillText(isTouch ? 'TAP TO CONTINUE' : 'CLICK OR PRESS SPACE', W / 2, H - 38); ctx.globalAlpha = 1;
   }
   function drawPaused() {
-    ctx.fillStyle = 'rgba(10,6,10,0.78)'; ctx.fillRect(0, 0, W, H);
-    ctx.textAlign = 'center'; ctx.fillStyle = '#fbf4e8'; ctx.font = '900 32px Georgia, serif'; ctx.fillText('Paused', W / 2, H * 0.27);
-    ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = '600 14px system-ui, sans-serif'; ctx.fillText(`Episode ${levelIndex + 1}: ${L.name} · ${DIFF().label}`, W / 2, H * 0.27 + 28);
-    const bw = Math.min(270, W - 50), bx = W / 2 - bw / 2;
-    uiButton(bx, H * 0.38, bw, 52, 'RESUME', () => { state = 'play'; });
-    uiButton(bx, H * 0.38 + 64, bw, 46, 'RESTART LEVEL', () => beginLevel(levelIndex), '#37474f');
-    uiButton(bx, H * 0.38 + 122, bw, 46, 'SETTINGS', () => openPanel('settings'), '#fbf4e8');
-    uiButton(bx, H * 0.38 + 180, bw, 46, 'MAIN MENU', () => { state = 'menu'; }, '#37474f');
+    ctx.fillStyle = 'rgba(10,6,10,0.8)'; ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#fbf4e8'; ctx.font = '900 30px Georgia, serif'; ctx.fillText('Paused', W / 2, H * 0.12);
+    ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = '600 13px system-ui, sans-serif'; ctx.fillText(`Episode ${levelIndex + 1}: ${L.name} · ${DIFF().label}`, W / 2, H * 0.12 + 24);
+    const bw = Math.min(300, W - 40), bx = W / 2 - bw / 2;
+    const bh = clamp((H * 0.76) / 7 - 12, 36, 48), gap = bh + 11;
+    let y = H * 0.18;
+    uiButton(bx, y, bw, bh + 4, 'RESUME', () => { state = 'play'; }); y += gap + 4;
+    uiButton(bx, y, bw, bh, 'RESTART THIS EPISODE', () => beginLevel(levelIndex), '#37474f', false, true); y += gap;
+    const armed = restartArm > menuT;
+    uiButton(bx, y, bw, bh, armed ? 'TAP AGAIN: START FROM EPISODE 1' : 'RESTART THE WHOLE GAME', () => { if (restartArm > menuT) { restartArm = 0; playFrom(0); } else restartArm = menuT + 3; }, '#8e2a22', false, true); y += gap;
+    uiButton(bx, y, bw, bh, muted ? 'SOUND: OFF  (tap to turn on)' : 'SOUND: ON  (tap to turn off)', () => toggleMute(), '#fbf4e8', false, true); y += gap;
+    uiButton(bx, y, bw, bh, 'HOW TO PLAY', () => openHowTo('paused'), '#fbf4e8', false, true); y += gap;
+    uiButton(bx, y, bw, bh, 'SETTINGS', () => openPanel('settings'), '#fbf4e8', false, true); y += gap;
+    uiButton(bx, y, bw, bh, 'MAIN MENU', () => { state = 'menu'; }, '#37474f', false, true);
+    if (armed) { ctx.fillStyle = '#ffab91'; ctx.font = '700 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Your coins and characters are kept.', W / 2, H - 12); }
+  }
+  // ---------- HOW TO PLAY ----------
+  let restartArm = 0, howto = null, coach = null;
+  const HOWTO = [
+    { title: 'Move', text: 'Put your finger anywhere on the screen and drag. Nimue walks the way you drag. Let go to stop.', art: 'move' },
+    { title: 'Fighting is automatic', text: 'When an enemy comes near, her weapon attacks by itself. You can also tap anywhere to attack.', art: 'auto' },
+    { title: 'Weapons', text: 'Tap a weapon in the bar at the bottom to hold it. The cursed sword is the strongest, but she can only hold it in a fight for about 5 seconds. Then she switches weapon while her yellow sword bar fills up again.', art: 'weapons' },
+    { title: 'Powers and cars', text: 'ROOTS: vines grab every enemy near her. DRIVE: walk up to a car and tap DRIVE. You can shoot while driving.', art: 'powers' },
+    { title: 'Pause and sound', text: 'Tap PAUSE (top right) to stop the game. From there you can resume, restart the episode, restart the whole game or change settings. Tap SOUND to turn sound on or off.', art: 'pause' },
+    { title: 'Chapter 2 (3D)', text: 'Swipe left or right to change lane, swipe up to jump, swipe down to slide. Weapons fire by themselves.', art: 'swipe' },
+  ];
+  function openHowTo(ret, then) { howto = { i: 0, ret, then }; state = 'howto'; stateT = 0; }
+  function closeHowTo() {
+    progress.tutorialSeen = true; saveProgress();
+    const h = howto; howto = null;
+    if (h.then) h.then(); else state = h.ret || 'menu';
+  }
+  function drawHowToArt(kind, cx, cy, sc) {
+    const t = menuT;
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc);
+    ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const finger = (x, y) => { shape(() => { ctx.ellipse(x, y, 11, 14, -0.3, 0, TAU); }, '#ffd7b5'); shape(() => rrp(x - 6, y + 8, 12, 30, 6), '#ffd7b5'); };
+    if (kind === 'move') {
+      ctx.fillStyle = 'rgba(255,255,255,0.15)'; circle(0, 0, 58); ctx.stroke();
+      const k = Math.sin(t * 2) * 32;
+      ctx.fillStyle = 'rgba(255,255,255,0.7)'; circle(k, -Math.abs(k) * 0.3, 22);
+      finger(k + 6, -Math.abs(k) * 0.3 + 6);
+      drawTop(0, 90, -Math.PI / 2 + k / 60, { ...heroLook(), walk: t * 10, moving: true, weapon: 'knife' });
+    } else if (kind === 'auto') {
+      drawTop(-50, 40, -0.4, { ...heroLook(), walk: 0, moving: false, weapon: 'gun' });
+      drawTop(60, -30, Math.PI - 0.4, { ...LOOKS.raider, walk: t * 8, moving: true, weapon: 'sword' });
+      const f = (t * 1.6) % 1; ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-30 + f * 70, 28 - f * 50); ctx.lineTo(-18 + f * 70, 20 - f * 50); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = '900 13px system-ui'; ctx.textAlign = 'center'; ctx.fillText('AUTOMATIC', 0, -80);
+    } else if (kind === 'weapons') {
+      const kinds = ['knife', 'sword', 'gun'];
+      kinds.forEach((k, i) => {
+        const x = -84 + i * 62, sel = Math.floor(t / 1.2) % 3 === i;
+        ctx.fillStyle = sel ? '#ffd23f' : '#fbf4e8'; ctx.lineWidth = 3; rr(x, -28, 50, 50, 12); ctx.fill(); ctx.stroke();
+        drawIcon(k, x + 25, -6, 1);
+      });
+      ctx.fillStyle = '#e0d6c8'; rr(-84, 40, 174, 12, 6); ctx.fill(); ctx.stroke();
+      const e = 1 - ((t / 5) % 1); ctx.fillStyle = '#ffca28'; rr(-84, 40, 174 * e, 12, 6); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '900 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(`SWORD ${Math.ceil(e * 5)}s`, 3, 72);
+    } else if (kind === 'powers') {
+      ctx.fillStyle = '#a5d6a7'; rr(-90, -30, 64, 64, 14); ctx.fill(); ctx.stroke(); drawIcon('roots', -58, -2, 1.2);
+      ctx.fillStyle = '#90caf9'; rr(26, -30, 64, 64, 14); ctx.fill(); ctx.stroke(); drawIcon('car', 58, -2, 1.2);
+      ctx.fillStyle = '#fff'; ctx.font = '900 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('ROOTS', -58, 56); ctx.fillText('DRIVE', 58, 56);
+    } else if (kind === 'pause') {
+      for (const [x, lab] of [[-45, 'SOUND'], [45, 'PAUSE']]) {
+        ctx.fillStyle = '#fbf4e8'; ctx.beginPath(); ctx.arc(x, 0, 30, 0, TAU); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = OUT; if (lab === 'PAUSE') { ctx.fillRect(x - 9, -11, 6, 22); ctx.fillRect(x + 3, -11, 6, 22); } else { ctx.font = '900 28px system-ui'; ctx.textAlign = 'center'; ctx.fillText('♪', x, 10); }
+        ctx.fillStyle = '#fff'; ctx.font = '900 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(lab, x, 50);
+      }
+      finger(45 + 8, 14 + Math.abs(Math.sin(t * 3)) * 8);
+    } else if (kind === 'swipe') {
+      const dirs = [[-1, 0, 'LANE'], [1, 0, 'LANE'], [0, -1, 'JUMP'], [0, 1, 'SLIDE']];
+      const d = dirs[Math.floor(t / 1.1) % 4], f = (t / 1.1) % 1;
+      ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-d[0] * 50, -d[1] * 50); ctx.lineTo(d[0] * 50, d[1] * 50); ctx.stroke();
+      finger(-d[0] * 50 + d[0] * 100 * f, -d[1] * 50 + d[1] * 100 * f);
+      ctx.fillStyle = '#fff'; ctx.font = '900 16px system-ui'; ctx.textAlign = 'center'; ctx.fillText(d[2], 0, -78);
+    }
+    ctx.restore();
+  }
+  function drawHowTo() {
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1a0e1a'); g.addColorStop(1, '#3a1a10');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const pg = HOWTO[howto.i];
+    ctx.textAlign = 'center'; ctx.fillStyle = '#ffcc80'; ctx.font = '900 13px system-ui, sans-serif'; ctx.fillText(`HOW TO PLAY · ${howto.i + 1} OF ${HOWTO.length}`, W / 2, 44);
+    ctx.fillStyle = '#fbf4e8'; ctx.font = `900 ${Math.round(Math.min(30, W * 0.075))}px Georgia, serif`; ctx.fillText(pg.title, W / 2, 82);
+    drawHowToArt(pg.art, W / 2, H * 0.36, clamp(W / 360, 0.9, 1.5));
+    ctx.fillStyle = '#f3ece0'; ctx.font = '600 17px system-ui, sans-serif';
+    wrapText(pg.text, W - 50).forEach((l, i) => ctx.fillText(l, W / 2, H * 0.6 + i * 25));
+    for (let i = 0; i < HOWTO.length; i++) { ctx.fillStyle = i === howto.i ? '#ffcc80' : 'rgba(255,255,255,0.25)'; circle(W / 2 + (i - (HOWTO.length - 1) / 2) * 16, H - 100, 4.5); }
+    const bw = Math.min(150, (W - 50) / 2);
+    if (howto.i > 0) uiButton(W / 2 - bw - 6, H - 76, bw, 48, 'BACK', () => { howto.i--; }, '#fbf4e8');
+    else uiButton(W / 2 - bw - 6, H - 76, bw, 48, 'SKIP', () => closeHowTo(), '#fbf4e8');
+    const last = howto.i === HOWTO.length - 1;
+    uiButton(W / 2 + 6, H - 76, bw, 48, last ? (howto.then ? "LET'S PLAY" : 'DONE') : 'NEXT', () => { if (last) closeHowTo(); else howto.i++; });
   }
   function drawComplete() {
     ctx.fillStyle = `rgba(10,14,10,${Math.min(0.8, stateT)})`; ctx.fillRect(0, 0, W, H);
@@ -2315,13 +2441,16 @@
     }
   }
 
+  let lastScreen = '';
   function render() {
+    if (state !== lastScreen) { lastScreen = state; document.body.dataset.screen = state; }
     ctx = mainCtx;
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     uiButtons = [];
     ctx.fillStyle = '#0b0f14'; ctx.fillRect(0, 0, W, H);
     if (state === 'menu') { drawMenu(); return; }
     if (state === 'runner') return;
+    if (state === 'howto') { drawHowTo(); return; }
     if (state === 'levels') { drawLevels(); return; }
     if (state === 'shop') { drawShop(); return; }
     if (state === 'story') { drawStory(); return; }
@@ -2420,6 +2549,7 @@
     if (state === 'menu' && adv) { if (progress.ch1Done) playChapter2(); else playFrom(profile ? unlocked - 1 : 0); return; }
     if (state === 'paused' && (e.code === 'Escape' || e.code === 'KeyP')) { state = 'play'; return; }
     if ((state === 'shop' || state === 'levels') && e.code === 'Escape') { state = 'menu'; return; }
+    if (state === 'howto') { if (adv || e.code === 'ArrowRight') { if (howto.i < HOWTO.length - 1) howto.i++; else closeHowTo(); } else if (e.code === 'ArrowLeft' && howto.i > 0) howto.i--; return; }
     if (state !== 'play') return;
     if (dialog) { if (adv) advanceDialog(); return; }
     if (e.code === 'Digit1') selectWeapon('knife');

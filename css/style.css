@@ -148,3 +148,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #1e88e5; outline-
 .row > span { flex: 1; }
 [data-sec][hidden] { display: none; }
 @media (min-width: 700px) { .card { max-width: 440px; } }
+
+/* the install popup only shows on menu screens, never over the game controls */
+body:not([data-screen="menu"]):not([data-screen="levels"]):not([data-screen="shop"]) #install { display: none !important; }

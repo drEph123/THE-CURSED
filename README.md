@@ -38,9 +38,11 @@ Chapters 3 to 5 (The Grey Sea, The Isle of Avalon, War for Avalon) are written i
 - **Character shop**: Knight of Avalon (+30 health), Sherwood Ranger (faster), Shadow Assassin (sword tires her less), The Duchess (more coins), Highland Warrior (stronger sword)
 
 - **Profile**: name, skin, hair and outfit colours, difficulty (Easy / Normal / Hard), auto-fire on/off
+- **How to play**: a picture guide the first time you play (also in the menu and the pause screen), plus a hands-on first lesson in Episode 1 and a swipe lesson in Chapter 2
 - **Controls anywhere**: drag anywhere to move, tap anywhere to attack, pick weapons from the bar at the bottom
-- **Auto-fire**: with the knife or pistol selected, she attacks by herself when she turns to face an enemy
-- **Sword energy**: the cursed sword is the strongest weapon, but every slash tires her. Empty the yellow bar and she is exhausted for a few seconds
+- **Automatic weapons**: whatever she holds attacks nearby enemies by itself (Settings → Automatic weapons)
+- **Sword limit**: the cursed sword is the strongest weapon, but she can hold it in a fight for about 5 seconds; then she switches weapon until her strength is back, and picks the sword up again
+- **Pause**: resume, restart the episode, restart the whole game, sound on/off, how to play, settings
 - **Wind**: gusts push people about, bend the trees and blow knives and arrows off course
 - **Enemy cars**: Blackcoat cars chase, ram and shoot; destroy them by ramming, shooting or the sword
 - **Install as an app**: a popup offers to install the game about 5 seconds after it opens (Android/Chrome); on iPhone it explains "Share → Add to Home Screen"

@@ -13,8 +13,8 @@ import { clone as cloneSkinned } from '../vendor/utils/SkeletonUtils.js';
 const LANE = 2.3;
 const STAGES = [
   { key: 'streets', title: 'Ravensgate', sub: 'Run! Don\'t look back.', mode: 'foot', length: 900, v0: 11, v1: 16.5, theme: 'city' },
-  { key: 'road', title: 'The Road West', sub: 'Drive! Tap anywhere to shoot the riders.', mode: 'truck', length: 1300, v0: 21, v1: 30, theme: 'moor' },
-  { key: 'harbour', title: 'Saltmarsh Harbour', sub: 'Tap anywhere to strike. Reach the Grey Gull.', mode: 'fight', kills: 12, v0: 6.5, v1: 8, theme: 'harbour' },
+  { key: 'road', title: 'The Road West', sub: 'Drive! Your gun shoots the riders by itself.', mode: 'truck', length: 1300, v0: 21, v1: 30, theme: 'moor' },
+  { key: 'harbour', title: 'Saltmarsh Harbour', sub: 'Weapons strike by themselves. The sword lasts 5 seconds.', mode: 'fight', kills: 12, v0: 6.5, v1: 8, theme: 'harbour' },
 ];
 const THEMES = {
   city:    { sky: 0x2b1822, fog: 0x3b1f2a, near: 22, far: 130, ground: 'cobble', side: 'stone', sun: 0xffa36a, hemi: [0xff9a6a, 0x201018] },
@@ -74,7 +74,7 @@ export async function start(opts) {
   let actx = null;
   try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; }
   function tone(type, f0, f1, dur, vol) {
-    if (!actx || opts.muted) return;
+    if (!actx || muted) return;
     try {
       const t = actx.currentTime, o = actx.createOscillator(), gg = actx.createGain();
       o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
@@ -88,6 +88,7 @@ export async function start(opts) {
     slash: () => { tone('sine', 1400, 2600, 0.2, 0.06); tone('triangle', 520, 240, 0.2, 0.05); }, boom: () => tone('sawtooth', 90, 30, 0.5, 0.16),
     win: () => { tone('sine', 660, 990, 0.15, 0.1); setTimeout(() => tone('sine', 990, 1480, 0.25, 0.1), 140); },
   };
+  let muted = !!opts.muted;
   const vibrate = ms => { try { if (opts.vibrate !== false && navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* */ } };
 
   // ---------- textures ----------
@@ -300,6 +301,12 @@ export async function start(opts) {
     lorry.visible = truck; player.obj.visible = !truck; poppy.obj.visible = !truck; callum.obj.visible = !truck;
     demons.forEach(d => { d.visible = stage.mode === 'foot'; });
     mode = 'intro'; modeT = 0; banner = { title: `Stage ${i + 1} of 3: ${stage.title}`, sub: stage.sub, t: 2.6 };
+    coach.wait = false;
+    if (i === 0 && coach.on) {
+      coach.i = 0;
+      addObstacle('cart', [0, 1], 48, { tut: true }); addCoins(-1, 40, 5);
+      addObstacle('barrier', [-1, 0, 1], 88, { tut: true }); addObstacle('beam', [], 128, { tut: true }); nextSpawn = 170;
+    }
     while (nextProp < 180) spawnProps(nextProp), nextProp += stage.theme === 'city' ? 9 : 12;
   }
 
@@ -485,8 +492,18 @@ export async function start(opts) {
   // ---------- input: swipe anywhere ----------
   const ptr = { id: -1, sx: 0, sy: 0, t: 0, done: false };
   const uiBtns = [];
+  const coach = { on: !!opts.tutorial, i: 0, wait: false, steps: [
+    { d: 48, need: 'left', a: 'SWIPE LEFT', b: 'to dodge the cart' },
+    { d: 88, need: 'up', a: 'SWIPE UP', b: 'to jump over the barrier' },
+    { d: 128, need: 'down', a: 'SWIPE DOWN', b: 'to slide under the beam' },
+  ] };
+  function coachNext() {
+    coach.wait = false; coach.i++;
+    if (coach.i >= coach.steps.length) { coach.on = false; say('Poppy', 'You\'ve got it! Now RUN!', 2.5); if (opts.onTutorialDone) opts.onTutorialDone(); }
+  }
   function act(a) {
     if (mode !== 'run' || paused) return;
+    if (coach.wait && a === coach.steps[coach.i].need) setTimeout(coachNext, 0);
     const truck = stage.mode === 'truck';
     if (a === 'left' && laneT > -1) { laneT--; sfx.lane(); }
     else if (a === 'right' && laneT < 1) { laneT++; sfx.lane(); }
@@ -528,8 +545,6 @@ export async function start(opts) {
     if (shootCool > 0) return;
     if (exhausted <= 0) {
       // the cursed sword: a blade of light down your lane
-      stam -= 20 * (diff.stam || 1); stamT = 0.6;
-      if (stam <= 0) { stam = 0; exhausted = 2.2; say(hero, 'I need... a second...', 1.6); }
       shootCool = 0.35; sfx.slash();
       const wave = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.12, 6, 20, Math.PI), M.wave);
       wave.rotation.set(Math.PI / 2, 0, 0); wave.position.set(laneX(laneT), 1.1, -dist - 1);
@@ -595,6 +610,13 @@ export async function start(opts) {
     if (subtitle) { subtitle.t -= dt; if (subtitle.t <= 0) subtitle = null; }
     const truck = stage.mode === 'truck', fight = stage.mode === 'fight';
     if (mode === 'intro' && modeT > 1.6) { mode = 'run'; modeT = 0; }
+    if (coach.on && stageIdx === 0 && mode === 'run' && coach.i < coach.steps.length) {
+      const st = coach.steps[coach.i], ahead = st.d - dist;
+      if (!coach.wait && ahead < 11 && ahead > -3) {
+        if (st.need === 'left' && laneT === -1) coachNext(); else coach.wait = true;
+      }
+      if (coach.wait) dt *= 0.05;
+    }
     const running = mode === 'run' || mode === 'intro';
     if (running) {
       // speed ramps up over the stage
@@ -613,8 +635,18 @@ export async function start(opts) {
     }
     // stamina
     if (fight) {
-      if (exhausted > 0) exhausted -= dt;
-      if (stamT > 0) stamT -= dt; else stam = Math.min(100, stam + 22 * dt * (exhausted > 0 ? 0.6 : 1));
+      const pzz = -dist;
+      const engaged = enemies.some(e => pzz - e.z > -2 && pzz - e.z < 20);
+      if (engaged && exhausted <= 0 && mode === 'run') {
+        stam -= 20 * (diff.stam || 1) * dt; stamT = 0.4;
+        if (stam <= 0) { stam = 0; exhausted = 1; say(hero, 'My arms... I need a moment. Pistol!', 2); }
+      } else if (stamT > 0) stamT -= dt;
+      else stam = Math.min(100, stam + 14 * dt);
+      if (exhausted > 0 && stam >= 100) { exhausted = 0; say(hero, 'The sword is ready again!', 1.8); }
+      if (mode === 'run' && opts.autoFire !== false) {
+        const lx = laneX(laneT);
+        if (enemies.some(e => Math.abs(e.c.obj.position.x - lx) < 1.2 && pzz - e.z > -1 && pzz - e.z < (exhausted > 0 ? 26 : 14))) attack();
+      }
     }
     // dialogue lines
     const lines = LINES[stage.key];
@@ -647,6 +679,7 @@ export async function start(opts) {
       else hit = true;
       if (hit) {
         o.hit = true;
+        if (o.tut) { stumbleT = 0.4; invul = 0.6; sfx.hit(); continue; }   // lesson obstacles never cost a heart
         if (truck) { hurt(o.type === 'car' ? 30 : o.type === 'fire' ? 14 : 20); burst(x, 1, pz - 3, 25, 0xffb04a, 5, 2); speed *= 0.6; }
         else hurt(1, o.type === 'cart' ? `${hero} crashed into a cart!` : undefined);
       }
@@ -784,6 +817,8 @@ export async function start(opts) {
     g.fillStyle = 'rgba(251,244,232,0.94)'; g.beginPath(); g.arc(W - 32, 33, 20, 0, Math.PI * 2); g.fill(); g.stroke();
     g.fillStyle = OUT; g.fillRect(W - 38, 25, 4, 16); g.fillRect(W - 30, 25, 4, 16);
     uiBtns.push({ x: W - 54, y: 12, w: 44, h: 44, fn: () => { if (mode === 'run' || mode === 'intro') paused = !paused; } });
+    g.font = '900 9px system-ui, sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = OUT; g.fillStyle = '#fff';
+    g.strokeText('PAUSE', W - 32, 66); g.fillText('PAUSE', W - 32, 66);
     // health
     if (stage.mode === 'truck') {
       g.fillStyle = 'rgba(0,0,0,0.45)'; rr(10, 64, 150, 22, 11); g.fill();
@@ -799,7 +834,7 @@ export async function start(opts) {
     if (stage.mode === 'fight') {
       g.fillStyle = 'rgba(0,0,0,0.45)'; rr(10, 92, 150, 16, 8); g.fill();
       g.fillStyle = exhausted > 0 ? '#ef5350' : '#ffca28'; rr(13, 95, 144 * stam / 100, 10, 5); g.fill();
-      g.fillStyle = '#fff'; g.font = '800 9px system-ui, sans-serif'; g.textAlign = 'left'; g.fillText(exhausted > 0 ? 'EXHAUSTED: PISTOL' : 'SWORD ENERGY', 18, 104);
+      g.fillStyle = '#fff'; g.font = '800 9px system-ui, sans-serif'; g.textAlign = 'left'; g.fillText(exhausted > 0 ? 'RESTING: PISTOL' : `SWORD ${Math.ceil(stam / 20)}s`, 18, 104);
       g.textAlign = 'right'; g.font = '900 12px system-ui, sans-serif'; g.fillStyle = '#fff'; g.fillText(`BLACKCOATS ${Math.min(kills, stage.kills)} / ${stage.kills}`, W - 12, 80);
     }
     if (stage.mode === 'foot' && mode === 'run') {
@@ -828,13 +863,30 @@ export async function start(opts) {
       g.font = '900 13px system-ui, sans-serif'; g.lineWidth = 3; g.strokeText(hint, W / 2, H * 0.3 + 58); g.fillStyle = '#fff'; g.fillText(hint, W / 2, H * 0.3 + 58);
       g.globalAlpha = 1;
     }
+    if (coach.wait && !paused) {
+      const st = coach.steps[coach.i];
+      g.fillStyle = 'rgba(10,6,10,0.35)'; g.fillRect(0, 0, W, H);
+      g.textAlign = 'center'; g.lineWidth = 6; g.strokeStyle = OUT;
+      g.font = '900 30px system-ui, sans-serif'; g.strokeText(st.a, W / 2, H * 0.42); g.fillStyle = '#ffd23f'; g.fillText(st.a, W / 2, H * 0.42);
+      g.font = '800 17px system-ui, sans-serif'; g.lineWidth = 4; g.strokeText(st.b, W / 2, H * 0.42 + 30); g.fillStyle = '#fff'; g.fillText(st.b, W / 2, H * 0.42 + 30);
+      const dx = st.need === 'left' ? -1 : st.need === 'right' ? 1 : 0, dy = st.need === 'up' ? -1 : st.need === 'down' ? 1 : 0;
+      const f = (performance.now() / 900) % 1, hx = W / 2 - dx * 60 + dx * 120 * f, hy = H * 0.58 - dy * 60 + dy * 120 * f;
+      g.strokeStyle = 'rgba(255,210,63,0.9)'; g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(W / 2 - dx * 60, H * 0.58 - dy * 60); g.lineTo(hx, hy); g.stroke();
+      g.fillStyle = '#ffd7b5'; g.strokeStyle = OUT; g.lineWidth = 3; g.beginPath(); g.ellipse(hx, hy, 14, 18, -0.3, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.7)'; g.font = '700 12px system-ui, sans-serif'; g.fillText('(keyboard: arrow keys)', W / 2, H * 0.58 + 100);
+    }
     const cx = W / 2, bw = Math.min(260, W - 60);
     if (paused) {
       g.fillStyle = 'rgba(10,6,10,0.75)'; g.fillRect(0, 0, W, H);
-      g.textAlign = 'center'; g.fillStyle = '#fbf4e8'; g.font = '900 30px Georgia, serif'; g.fillText('Paused', cx, H * 0.32);
-      btn(cx - bw / 2, H * 0.4, bw, 50, 'RESUME', () => { paused = false; });
-      btn(cx - bw / 2, H * 0.4 + 62, bw, 46, 'RESTART STAGE', () => { paused = false; setupStage(stageIdx); }, '#37474f');
-      btn(cx - bw / 2, H * 0.4 + 120, bw, 46, 'MAIN MENU', () => exit(), '#fbf4e8', OUT);
+      g.textAlign = 'center'; g.fillStyle = '#fbf4e8'; g.font = '900 30px Georgia, serif'; g.fillText('Paused', cx, H * 0.2);
+      g.fillStyle = 'rgba(255,255,255,0.7)'; g.font = '600 13px system-ui, sans-serif';
+      g.fillText('Swipe ← → lane · ↑ jump · ↓ slide · weapons are automatic', cx, H * 0.2 + 26, W - 20);
+      let yy = H * 0.28;
+      btn(cx - bw / 2, yy, bw, 50, 'RESUME', () => { paused = false; }); yy += 62;
+      btn(cx - bw / 2, yy, bw, 44, 'RESTART THIS STAGE', () => { paused = false; setupStage(stageIdx); }, '#37474f'); yy += 56;
+      btn(cx - bw / 2, yy, bw, 44, 'RESTART CHAPTER 2', () => { paused = false; setupStage(0); }, '#8e2a22'); yy += 56;
+      btn(cx - bw / 2, yy, bw, 44, muted ? 'SOUND: OFF (tap for on)' : 'SOUND: ON (tap for off)', () => { muted = !muted; if (opts.onMute) opts.onMute(muted); }, '#fbf4e8', OUT); yy += 56;
+      btn(cx - bw / 2, yy, bw, 44, 'MAIN MENU', () => exit(), '#fbf4e8', OUT);
     }
     if (mode === 'fail') {
       g.fillStyle = `rgba(40,0,0,${Math.min(0.78, modeT)})`; g.fillRect(0, 0, W, H);

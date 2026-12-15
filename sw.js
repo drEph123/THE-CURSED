@@ -1,6 +1,6 @@
 /* THE CURSED — service worker: makes the game installable and playable offline.
    Change VERSION whenever you want players to be sure to get fresh files. */
-const VERSION = 'cursed-v5';
+const VERSION = 'cursed-v6';
 // the core game is cached at install; Chapter 2's 3D files are cached the first time they load
 const FILES = [
   './', './index.html', './manifest.json', './privacy.html',

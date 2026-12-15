@@ -87,7 +87,7 @@ window.CURSED = {
         { id: 'chase', x: 700, y: 1050, r: 120, wave: true, units: [['raider', 4], ['gunner', 1]] },
       ],
       steps: [
-        { say: [['hero', 'Thornbury... it\'s on fire! Mum! Dad!']], goal: 'Get home to your parents', reach: { x: 520, y: 430, r: 60 }, tip: 'Drag anywhere to move. Tap anywhere to throw a knife.' },
+        { say: [['hero', 'Thornbury... it\'s on fire! Mum! Dad!']], goal: 'Get home to your parents', reach: { x: 520, y: 430, r: 60 }, tip: 'Drag anywhere to move. Your knife flies at enemies by itself, or tap anywhere to throw.' },
         {
           say: [
             ['dad', '{name}... they came for you. For your gift.'],
@@ -97,7 +97,7 @@ window.CURSED = {
             ['mum', 'You must, love. Run. RUN!'],
           ],
           give: 'sword', spawn: ['amb', 'amb2'], goal: 'Defeat the Blackcoats', clear: true,
-          tip: 'Cursed Sword: each slash sends a blade of light through everything. It tires you out, so watch the yellow energy bar.',
+          tip: 'Cursed Sword: it swings by itself and sends blades of light through everything. She can hold it in a fight for about 5 seconds, then she must rest.',
         },
         { say: [['hero', 'More of them, coming up the lane! Run for the gate!']], spawn: ['chase'], goal: 'Escape through the north gate', reach: { x: 700, y: 80, above: 130 }, tip: 'You are being chased. Don\'t stop!' },
       ],
@@ -182,7 +182,7 @@ window.CURSED = {
         {
           say: [['poppy', 'Look, a pistol! One of the highwaymen dropped it. Still loaded.'], ['hero', 'Hand it here. The sword is for the ones who get close.']],
           give: 'gun', goal: 'Cross the second river', reach: { x: 910, y: 900, above: 960 },
-          tip: 'Pistol unlocked. Pick weapons from the bar at the bottom. With the pistol, she shoots on her own when she faces an enemy.',
+          tip: 'Pistol unlocked. Pick weapons from the bar at the bottom. Every weapon attacks by itself.',
         },
         { say: [['bandit', 'Oi! Hand over that sword, or the river takes you!']], spawn: ['cap'], goal: 'Defeat the bridge captain', clear: true },
         { say: [['poppy', 'Engines! Blackcoat cars coming over the bridge!'], ['hero', 'Then we don\'t stop running.']], spawn: ['riders'], goal: 'Escape north to the road', reach: { x: 910, y: 80, above: 140 } },
